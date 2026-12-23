@@ -10,7 +10,7 @@
     <logic :if="booking.times.length">
       <div class="times__grid" role="group" aria-label="Free times">
         <loop :for="time of booking.times">
-          <button type="button" class="time" :aria-pressed="String(booking.start === time)" :value="time" on:click="booking.chooseTime($event)">{time}</button>
+          <button type="button" class="time" :aria-pressed="booking.start === time ? 'true' : 'false'" :value="time" on:click="booking.chooseTime($event)">{time}</button>
         </loop>
       </div>
       <p class="hint">Times are in {booking.timezone}.</p>

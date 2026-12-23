@@ -1,6 +1,18 @@
 @Test(ClinicTestSetup, {"partition":"tests"})
 export default class VisitServiceTest {
   @Fake
+  clinicSettingsService!: ClinicSettingsService
+
+  @Fake
+  clinicTimeService!: ClinicTimeService
+
+  @Fake
+  requestCheckService!: RequestCheckService
+
+  @Fake
+  visitRulesService!: VisitRulesService
+
+  @Fake
   visitStoreService!: VisitStoreService
 
   async testKeepsTheNameOfTheBooking(): Promise<void> {
@@ -36,17 +48,17 @@ export default class VisitServiceTest {
         return free
       },
     } as unknown as VisitStoreService
-    const settings = { read: () => ({ timezone: 'America/Toronto', opens: '09:00', closes: '17:00', notice: 120 }) } as unknown as ClinicSettingsService
+    this.clinicSettingsService = {
+      read: () => ({ timezone: 'America/Toronto', opens: '09:00', closes: '17:00', notice: 120 }),
+    } as unknown as ClinicSettingsService
     const time = new ClinicTimeService()
-    time.clinicSettingsService = settings
+    time.clinicSettingsService = this.clinicSettingsService
+    this.clinicTimeService = time
+    this.requestCheckService = new RequestCheckService()
     const rules = new VisitRulesService()
-    rules.clinicSettingsService = settings
+    rules.clinicSettingsService = this.clinicSettingsService
     rules.clinicTimeService = time
-    const visits = this.construct(VisitService)
-    visits.clinicSettingsService = settings
-    visits.clinicTimeService = time
-    visits.requestCheckService = new RequestCheckService()
-    visits.visitRulesService = rules
-    return visits
+    this.visitRulesService = rules
+    return this.construct(VisitService)
   }
 }

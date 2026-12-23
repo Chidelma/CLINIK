@@ -6,6 +6,9 @@ export default class VisitRulesServiceTest {
   @Fake
   clinicSettingsService!: ClinicSettingsService
 
+  @Fake
+  clinicTimeService!: ClinicTimeService
+
   async testATimeInsideClinicHoursIsAccepted(): Promise<void> {
     Assert.isTrue(this.rules().isWithinHours(600))
   }
@@ -41,9 +44,11 @@ export default class VisitRulesServiceTest {
     Assert.equals([540, 660], starts.slice(0, 2))
   }
 
-  @CsvSource([["initial-consultation", 90], ["standard", 60], ["check-in", 30]])
-  async testEachTypeHasItsLength(type: string, minutes: number): Promise<void> {
-    Assert.equals(minutes, this.rules().minutesOf(type))
+  async testEachTypeHasItsLength(): Promise<void> {
+    const rules = this.rules()
+    Assert.equals(90, rules.minutesOf('initial-consultation'))
+    Assert.equals(60, rules.minutesOf('standard'))
+    Assert.equals(30, rules.minutesOf('check-in'))
   }
 
   async testRefusesAnUnknownType(): Promise<void> {
@@ -61,8 +66,7 @@ export default class VisitRulesServiceTest {
     } as unknown as ClinicSettingsService
     const time = new ClinicTimeService()
     time.clinicSettingsService = this.clinicSettingsService
-    const rules = this.construct(VisitRulesService)
-    rules.clinicTimeService = time
-    return rules
+    this.clinicTimeService = time
+    return this.construct(VisitRulesService)
   }
 }
