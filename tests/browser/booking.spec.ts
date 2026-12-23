@@ -28,7 +28,7 @@ for (const [name, width, height, days] of [['desktop', 1280, 900, 2], ['mobile',
     await expect(page.getByRole('table', { name: 'Visits of the day' })).toContainText('Standard visit')
     await expect(page.getByRole('button', { name: '10:00', exact: true })).toHaveCount(0)
     await nothingPastTheEdge(page)
-    await page.screenshot({ path: `dist/screenshots/booked-${name}.png`, fullPage: true })
+    await page.screenshot({ path: `dist/screenshots/booked-${name}.png`, fullPage: true, animations: 'disabled' })
     expect(problems).toEqual([])
   })
 }
@@ -44,7 +44,7 @@ test('books in the next month and shows why a taken time is refused', async ({ p
   await page.locator(`w-date-picker [data-date="${date}"]`).click()
   await page.getByRole('button', { name: '14:00', exact: true }).click()
   await page.getByRole('textbox', { name: 'Your name' }).pressSequentially('Sam')
-  await page.screenshot({ path: 'dist/screenshots/chosen-mobile.png', fullPage: true })
+  await page.screenshot({ path: 'dist/screenshots/chosen-mobile.png', fullPage: true, animations: 'disabled' })
   await page.request.post('/visits', { data: { type: 'standard', date, start: '14:00', patient: 'Kim' } })
   await page.getByRole('button', { name: 'Book visit' }).click()
   await expect(page.getByRole('alert')).toContainText('This time is already taken.')
