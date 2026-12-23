@@ -49,6 +49,7 @@ describe('book', () => {
     ['a visit that ends after closing time', booking(ClinicDay.ahead(2), '16:30')],
     ['a time before opening', booking(ClinicDay.ahead(2), '08:00')],
     ['a day in the past', booking(ClinicDay.ahead(-2), '10:00')],
+    ['a time between the half hours', booking(ClinicDay.ahead(2), '13:15')],
     ['an unknown type', booking(ClinicDay.ahead(2), '13:00', 'surgery')],
     ['a day that does not exist', booking('2030-02-30', '10:00')],
     ['a time that is not a time', booking(ClinicDay.ahead(2), '25:00')],
@@ -74,12 +75,12 @@ describe('book', () => {
 })
 
 describe('visits of a day', () => {
-  test('lists the visits without names and names the time zone', async () => {
+  test('lists the visits with names and names the time zone', async () => {
     const date = ClinicDay.ahead(5)
     await post(booking(date, '14:00'))
     const answer = await get(`/visits?date=${date}`)
     expect(answer.status).toBe(200)
-    expect(await answer.json()).toEqual({ date, timezone: 'America/Toronto', visits: [{ type: 'standard', start: '14:00', end: '15:00' }] })
+    expect(await answer.json()).toEqual({ date, timezone: 'America/Toronto', visits: [{ type: 'standard', start: '14:00', end: '15:00', patient: 'Alex' }] })
   })
 
   test.each(['', '?date=tomorrow', '?date=2030-13-01'])('refuses the query "%s"', async (query) => {

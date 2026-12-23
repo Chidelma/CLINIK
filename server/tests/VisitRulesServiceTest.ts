@@ -51,6 +51,12 @@ export default class VisitRulesServiceTest {
     Assert.equals(30, rules.minutesOf('check-in'))
   }
 
+  async testAVisitStartsOnTheHourOrHalfHour(): Promise<void> {
+    const rules = this.rules()
+    Assert.isTrue(rules.isOnHalfHour(630))
+    Assert.isTrue(!rules.isOnHalfHour(615))
+  }
+
   async testRefusesAnUnknownType(): Promise<void> {
     const rules = this.rules()
     Assert.isTrue(Assert.throws(() => rules.minutesOf('toString')) instanceof BookingRejected)

@@ -18,6 +18,23 @@ export default class BookingServiceTest {
     Assert.equals('Choose a day and a time, and write your name.', booking.problem)
   }
 
+  async testReloadsTheFreeTimesAfterARefusal(): Promise<void> {
+    const booking = this.booking()
+    await booking.chooseDay({ detail: { value: '2030-01-02' } })
+    booking.chooseTime({ target: { value: '10:00' } })
+    booking.enterName({ target: { value: 'Alex' } })
+    this.refuseNextBooking()
+    await booking.book()
+    Assert.equals([['11:00'], 'This time is already taken.'], [booking.times, booking.problem])
+  }
+
+  private refuseNextBooking(): void {
+    this.visitClient.freeTimes = async () => ({ times: ['11:00'], timezone: 'America/Toronto' })
+    this.visitClient.book = async () => {
+      throw new Error('This time is already taken.')
+    }
+  }
+
   private booking(): BookingService {
     this.visitClient = {
       freeTimes: async () => ({ times: ['10:00'], timezone: 'America/Toronto' }),

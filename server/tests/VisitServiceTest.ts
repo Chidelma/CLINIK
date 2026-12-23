@@ -31,7 +31,7 @@ export default class VisitServiceTest {
     const visits = this.visits()
     await visits.book(this.request('10:00', 'standard'))
     const day = await visits.visitsOfDay('2030-01-02')
-    Assert.equals([{ type: 'standard', start: '10:00', end: '11:00' }], day.visits)
+    Assert.equals([{ type: 'standard', start: '10:00', end: '11:00', patient: 'Alex' }], day.visits)
   }
 
   private request(start: string, type: string): BookingRequest {
