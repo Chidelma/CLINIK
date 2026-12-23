@@ -61,7 +61,7 @@ export default class BookingService {
     }
     this.clear()
     this.date = day
-    await this.load()
+    await this.loadDay()
   }
 
   private clear(): void {
@@ -70,10 +70,13 @@ export default class BookingService {
   }
 
   private async load(): Promise<void> {
-    this.start = ''
-    if (!this.date) {
-      return
+    if (this.date) {
+      await this.loadDay()
     }
+  }
+
+  private async loadDay(): Promise<void> {
+    this.start = ''
     await this.loadTimes()
     await this.loadVisits()
   }
@@ -95,7 +98,7 @@ export default class BookingService {
     this.requireComplete()
     const request = { type: this.type, date: this.date, start: this.start, patient: this.patient }
     const visit = await this.visitClient.book(request) as Visit
-    await this.load()
+    await this.loadDay()
     this.confirmation = `${visit.date} from ${visit.start} to ${visit.end}, for ${visit.patient}.`
   }
 

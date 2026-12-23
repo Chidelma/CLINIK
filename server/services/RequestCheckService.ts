@@ -35,7 +35,6 @@ export default class RequestCheckService {
   }
 
   private exists(date: string): boolean {
-    const time = Date.parse(`${date}T00:00:00Z`)
-    return !Number.isNaN(time) && new Date(time).toISOString().startsWith(date)
+    return String(new Date(`${date}T00:00:00Z`).toJSON()).startsWith(date)
   }
 }
