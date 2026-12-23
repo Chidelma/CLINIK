@@ -21,3 +21,54 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: The DuVay files match their source
         run: bun run duvay && git diff --exit-code
+
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      YCKR_COMMIT: 198b05e81807a3a8719a39c956e9bd217f9ee483
+      KWYCKR_COMMIT: 04175f6c8cba269bbd48177a9070a5aa0c36e757
+      KYCKR_COMMIT: 61d26b3879334371e50cee337ed5ce104ccc016a
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+
+      - id: tools
+        uses: actions/cache@v4
+        with:
+          path: ~/framework-tools
+          key: tools-${{ runner.os }}-${{ env.YCKR_COMMIT }}-${{ env.KWYCKR_COMMIT }}-${{ env.KYCKR_COMMIT }}
+
+      - name: Install what the tools need to build
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libssl-dev
+
+      - name: Build the framework tools from their pinned commits
+        if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          build() {
+            git init -q "$RUNNER_TEMP/$1"
+            cd "$RUNNER_TEMP/$1"
+            git fetch -q --depth 1 "https://github.com/d31ma/$1" "$2"
+            git checkout -q FETCH_HEAD
+            binary=$3
+            shift 3
+            cargo build --release --locked "$@"
+            install -D "target/release/$binary" "$HOME/framework-tools/$binary"
+          }
+          build YCKR "$YCKR_COMMIT" yckr -p yckr --bin yckr
+          build KWYCKR "$KWYCKR_COMMIT" kwyckr -p kwyckr-cli
+          build KYCKR "$KYCKR_COMMIT" kyckr -p kyckr-cli --bin kyckr --features shipped
+
+      - run: bun install --frozen-lockfile
+
+      - name: Point the scripts at the tools
+        run: |
+          echo "$HOME/framework-tools" >> "$GITHUB_PATH"
+          echo "KWYCKR_PATH=$HOME/framework-tools/kwyckr" >> "$GITHUB_ENV"
+          echo "KYCKR_PATH=$HOME/framework-tools/kyckr" >> "$GITHUB_ENV"
+
+      - run: bun run test

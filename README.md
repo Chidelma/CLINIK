@@ -8,6 +8,7 @@ CLINIK books visits in a clinic. It is a small service with one page.
 
 - The clinic is open from 09:00 to 17:00, every day.
 - A visit is an initial consultation (90 minutes), a standard visit (60 minutes) or a check-in (30 minutes).
+- A visit starts on the hour or half hour.
 - A visit ends at closing time or before.
 - Two visits do not overlap.
 - A booking starts at least 2 hours from now.
@@ -52,13 +53,13 @@ curl -H 'content-type: application/json' -d '{"type":"standard","date":"2030-01-
 
 | Route | Answer |
 | --- | --- |
-| `GET /visits?date=2030-01-02` | the booked times of the day, without names, and the time zone |
+| `GET /visits?date=2030-01-02` | the booked visits of the day, with the patient names, and the time zone |
 | `GET /free-times?type=standard&date=2030-01-02` | the free start times for this type |
 | `POST /visits` | `201` and the booked visit |
 
 The type is `initial-consultation`, `standard` or `check-in`. A booking that breaks a rule gets `422`. A time that is taken gets `409`. A body with a wrong shape gets `400`, and a body that is too large gets `413`.
 
-There is no sign-in. Do not use it for real patient data.
+There is no sign-in, so anyone who can reach the server can read the patient names. Do not use it for real patient data.
 
 ## Test
 
@@ -66,7 +67,7 @@ There is no sign-in. Do not use it for real patient data.
 bun run test
 ```
 
-This runs the unit tests of the page and the server. Then it starts the app and calls the three routes.
+This runs the unit tests of the page and the server. Then it starts the app and calls the three routes. The GitHub workflow runs the same command: it builds the three programs from fixed commits first. It runs for pull requests into `main`, or by hand.
 
 The browser test needs Chromium once:
 

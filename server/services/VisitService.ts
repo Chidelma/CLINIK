@@ -1,6 +1,8 @@
 import type { BookingRequest } from '/models/BookingRequest.ts'
 import type { DayVisits } from '/models/DayVisits.ts'
 import type { FreeTimes } from '/models/FreeTimes.ts'
+import type { ListedVisit } from '/models/ListedVisit.ts'
+import type { NamedSpan } from '/models/NamedSpan.ts'
 import type { StoredVisit } from '/models/StoredVisit.ts'
 import type { Visit } from '/models/Visit.ts'
 import type { VisitSpan } from '/models/VisitSpan.ts'
@@ -24,7 +26,7 @@ export default class VisitService {
 
   async visitsOfDay(date: string): Promise<DayVisits> {
     const spans = await this.visitStoreService.ofDay(this.requestCheckService.date(date))
-    return { date, timezone: this.zone(), visits: spans.map((span) => this.visitTime(span)) }
+    return { date, timezone: this.zone(), visits: spans.map((span) => this.listedVisit(span)) }
   }
 
   async freeTimes(type: string, date: string): Promise<FreeTimes> {
@@ -58,11 +60,12 @@ export default class VisitService {
     const earliest = this.clinicTimeService.earliestStart(new Date())
     const answers = [
       this.visitRulesService.isWithinHours(visit.start),
+      this.visitRulesService.isOnHalfHour(visit.start),
       this.visitRulesService.endsBeforeClosing(visit.finish),
       this.visitRulesService.isBookingAllowed({ date: visit.date, minute: visit.start }, earliest),
     ]
     if (answers.includes(false)) {
-      throw new BookingRejected('A visit must be inside opening hours and start at least 2 hours from now.')
+      throw new BookingRejected('A visit must be inside opening hours, start on the hour or half hour, and be at least 2 hours from now.')
     }
   }
 
@@ -76,6 +79,10 @@ export default class VisitService {
     const { id, type, date, patient } = visit
     const { start, end } = this.visitTime(visit)
     return { id, type, date, start, end, patient }
+  }
+
+  private listedVisit(span: NamedSpan): ListedVisit {
+    return { ...this.visitTime(span), patient: span.patient }
   }
 
   private visitTime(span: VisitSpan): { type: string, start: string, end: string } {

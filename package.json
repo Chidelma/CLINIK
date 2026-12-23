@@ -7,7 +7,7 @@
   "scripts": {
     "duvay": "bun scripts/duvay.mjs",
     "start": "bun scripts/yckr.ts --kw --k serve .",
-    "test": "bun scripts/yckr.ts --kw test . && bun scripts/yckr.ts --k test . && bun test tests/http",
+    "test": "bun scripts/yckr.ts --kw test . && bun scripts/yckr.ts --k test . && bun test tests/http tests/workflow",
     "test:browser": "playwright test"
   },
   "devDependencies": {

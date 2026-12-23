@@ -1,7 +1,7 @@
-import type { VisitTime } from '/models/VisitTime.ts'
+import type { ListedVisit } from '/models/ListedVisit.ts'
 
 export interface DayVisits {
   date: string
   timezone: string
-  visits: VisitTime[]
+  visits: ListedVisit[]
 }

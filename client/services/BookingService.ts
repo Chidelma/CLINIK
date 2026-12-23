@@ -96,10 +96,19 @@ export default class BookingService {
 
   private async send(): Promise<void> {
     this.requireComplete()
-    const request = { type: this.type, date: this.date, start: this.start, patient: this.patient }
-    const visit = await this.visitClient.book(request) as Visit
+    const visit = await this.requested()
     await this.loadDay()
     this.confirmation = `${visit.date} from ${visit.start} to ${visit.end}, for ${visit.patient}.`
+  }
+
+  private async requested(): Promise<Visit> {
+    const request = { type: this.type, date: this.date, start: this.start, patient: this.patient }
+    try {
+      return await this.visitClient.book(request) as Visit
+    } catch (error) {
+      await this.loadDay()
+      throw error
+    }
   }
 
   private requireComplete(): void {

@@ -23,6 +23,10 @@ export default class VisitRulesService {
     return this.isBetween(start, this.clinicSettingsService.read())
   }
 
+  isOnHalfHour(start: number): boolean {
+    return start % VisitRulesService.STEP === 0
+  }
+
   endsBeforeClosing(finish: number): boolean {
     return finish <= this.clinicTimeService.minuteOf(this.clinicSettingsService.read().closes)
   }
