@@ -17,7 +17,7 @@ export default class VisitServiceTest {
 
   async testKeepsTheNameOfTheBooking(): Promise<void> {
     const visit = await this.visits().book(this.request('10:00', 'standard'))
-    Assert.equals(['Samuel', '10:00', '11:00'], [visit.patient, visit.start, visit.end])
+    Assert.equals(['Alex', '10:00', '11:00'], [visit.patient, visit.start, visit.end])
   }
 
   async testRefusesAnOverlappingBooking(): Promise<void> {
@@ -35,7 +35,7 @@ export default class VisitServiceTest {
   }
 
   private request(start: string, type: string): BookingRequest {
-    return { type, date: '2030-01-02', start, patient: ' Samuel ' }
+    return { type, date: '2030-01-02', start, patient: ' Alex ' }
   }
 
   private visits(): VisitService {

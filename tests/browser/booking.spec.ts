@@ -40,7 +40,7 @@ test('books in the next month and shows why a taken time is refused', async ({ p
   const date = day.toISOString().slice(0, 10)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await page.getByRole('button', { name: 'Next month', exact: true }).click()
   await page.locator(`w-date-picker [data-date="${date}"]`).click()
   await page.getByRole('button', { name: '14:00', exact: true }).click()
   await page.getByRole('textbox', { name: 'Your name' }).pressSequentially('Sam')
