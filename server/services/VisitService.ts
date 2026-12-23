@@ -1,0 +1,87 @@
+import type { BookingRequest } from '/models/BookingRequest.ts'
+import type { DayVisits } from '/models/DayVisits.ts'
+import type { FreeTimes } from '/models/FreeTimes.ts'
+import type { StoredVisit } from '/models/StoredVisit.ts'
+import type { Visit } from '/models/Visit.ts'
+import type { VisitSpan } from '/models/VisitSpan.ts'
+
+@Service
+export default class VisitService {
+  @Needs
+  clinicSettingsService!: ClinicSettingsService
+
+  @Needs
+  clinicTimeService!: ClinicTimeService
+
+  @Needs
+  requestCheckService!: RequestCheckService
+
+  @Needs
+  visitRulesService!: VisitRulesService
+
+  @Needs
+  visitStoreService!: VisitStoreService
+
+  async visitsOfDay(date: string): Promise<DayVisits> {
+    const spans = await this.visitStoreService.ofDay(this.requestCheckService.date(date))
+    return { date, timezone: this.zone(), visits: spans.map((span) => this.visitTime(span)) }
+  }
+
+  async freeTimes(type: string, date: string): Promise<FreeTimes> {
+    const minutes = this.visitRulesService.minutesOf(type)
+    const taken = await this.visitStoreService.ofDay(this.requestCheckService.date(date))
+    const earliest = this.clinicTimeService.earliestStart(new Date())
+    const starts = this.visitRulesService.freeStarts(type, date, taken, earliest)
+    return { date, type, timezone: this.zone(), minutes, times: starts.map((start) => this.clinicTimeService.clockOf(start)) }
+  }
+
+  async book(request: BookingRequest): Promise<Visit> {
+    const visit = this.requested(request)
+    this.requireAllowed(visit)
+    await this.requireAdded(visit)
+    return this.answer(visit)
+  }
+
+  private requested(request: BookingRequest): StoredVisit {
+    const start = this.clinicTimeService.minuteOf(this.requestCheckService.clock(request.start))
+    return {
+      id: crypto.randomUUID(),
+      type: request.type,
+      date: this.requestCheckService.date(request.date),
+      start,
+      finish: start + this.visitRulesService.minutesOf(request.type),
+      patient: this.requestCheckService.name(request.patient),
+    }
+  }
+
+  private requireAllowed(visit: StoredVisit): void {
+    const earliest = this.clinicTimeService.earliestStart(new Date())
+    const allowed = this.visitRulesService.isWithinHours(visit.start)
+      && this.visitRulesService.endsBeforeClosing(visit.finish)
+      && this.visitRulesService.isBookingAllowed({ date: visit.date, minute: visit.start }, earliest)
+    if (!allowed) {
+      throw new BookingRejected('A visit must be inside opening hours and start at least 2 hours from now.')
+    }
+  }
+
+  private async requireAdded(visit: StoredVisit): Promise<void> {
+    if (!await this.visitStoreService.addIfFree(visit)) {
+      throw new TimeTaken('This time is already taken.')
+    }
+  }
+
+  private answer(visit: StoredVisit): Visit {
+    const { id, type, date, patient } = visit
+    const { start, end } = this.visitTime(visit)
+    return { id, type, date, start, end, patient }
+  }
+
+  private visitTime(span: VisitSpan): { type: string, start: string, end: string } {
+    const { type, start, finish } = span
+    return { type, start: this.clinicTimeService.clockOf(start), end: this.clinicTimeService.clockOf(finish) }
+  }
+
+  private zone(): string {
+    return this.clinicSettingsService.read().timezone
+  }
+}

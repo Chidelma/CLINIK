@@ -1,0 +1,5 @@
+{
+  "server": { "host": "127.0.0.1", "port": 8080, "maxbody": 4096 },
+  "datasource": { "driver": "sqlite", "url": "sqlite::memory:" },
+  "clinic": { "timezone": "America/Toronto", "opens": "09:00", "closes": "17:00", "notice": 120 }
+}
