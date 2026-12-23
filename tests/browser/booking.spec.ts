@@ -1,0 +1,33 @@
+import { expect, type Page, test } from '@playwright/test'
+import ClinicDay from '../support/ClinicDay'
+
+const nothingPastTheEdge = async (page: Page) =>
+  expect(await page.evaluate(() => {
+    const width = document.documentElement.clientWidth
+    const past = [...document.querySelectorAll('main *')]
+      .filter((element) => element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().right > width + 0.5)
+      .map((element) => `${element.tagName}.${element.className}`)
+    return past.concat(document.documentElement.scrollWidth > width ? ['the page scrolls sideways'] : [])
+  })).toEqual([])
+
+for (const [name, width, height, days] of [['desktop', 1280, 900, 2], ['mobile', 390, 844, 3]] as const) {
+  test(`books a visit at ${name} size`, async ({ page }) => {
+    const problems: string[] = []
+    page.on('pageerror', (error) => problems.push(error.message))
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'Book a visit' })).toBeVisible()
+    await nothingPastTheEdge(page)
+    const date = ClinicDay.ahead(days)
+    await page.locator(`w-date-picker [data-date="${date}"]`).click()
+    await page.getByRole('button', { name: '10:00', exact: true }).click()
+    await page.getByRole('textbox', { name: 'Your name' }).fill('Alex')
+    await page.getByRole('button', { name: 'Book visit' }).click()
+    await expect(page.getByRole('alert')).toContainText(`${date} from 10:00 to 11:00, for Alex.`)
+    await expect(page.getByRole('table', { name: 'Visits of the day' })).toContainText('Standard visit')
+    await expect(page.getByRole('button', { name: '10:00', exact: true })).toHaveCount(0)
+    await nothingPastTheEdge(page)
+    await page.screenshot({ path: `dist/screenshots/booked-${name}.png`, fullPage: true })
+    expect(problems).toEqual([])
+  })
+}

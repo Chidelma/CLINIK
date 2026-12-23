@@ -1,0 +1,20 @@
+<section class="panel" aria-labelledby="day-title">
+  <h2 id="day-title">Visits of the day</h2>
+  <logic :if="booking.visits.length">
+    <w-table>
+      <table class="visits" aria-label="Visits of the day">
+        <thead>
+          <tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Type</th></tr>
+        </thead>
+        <tbody>
+          <loop :for="visit of booking.visits">
+            <tr><td>{visit.start}</td><td>{visit.end}</td><td>{visit.label}</td></tr>
+          </loop>
+        </tbody>
+      </table>
+    </w-table>
+  </logic>
+  <logic else>
+    <p class="empty">{booking.visitsNote}</p>
+  </logic>
+</section>

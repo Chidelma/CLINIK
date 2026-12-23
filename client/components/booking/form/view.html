@@ -1,0 +1,30 @@
+<section class="panel" aria-labelledby="form-title">
+  <h2 id="form-title">Your visit</h2>
+  <w-select label="Visit type" :value="booking.type" on:change="booking.chooseType($event)"
+    items='[{"title":"Initial consultation, 90 minutes","value":"initial-consultation"},{"title":"Standard visit, 60 minutes","value":"standard"},{"title":"Check-in, 30 minutes","value":"check-in"}]'></w-select>
+  <div class="calendar">
+    <w-date-picker title="Day" show-adjacent-months :value="booking.date" on:change="booking.chooseDay($event)"></w-date-picker>
+  </div>
+  <div class="times" aria-live="polite">
+    <h3>Free times</h3>
+    <logic :if="booking.times.length">
+      <div class="times__grid" role="group" aria-label="Free times">
+        <loop :for="time of booking.times">
+          <button type="button" class="time" :aria-pressed="String(booking.start === time)" :value="time" on:click="booking.chooseTime($event)">{time}</button>
+        </loop>
+      </div>
+      <p class="hint">Times are in {booking.timezone}.</p>
+    </logic>
+    <logic else>
+      <p class="hint">{booking.timesNote}</p>
+    </logic>
+  </div>
+  <w-text-field label="Your name" maxlength="80" :value="booking.patient" on:input="booking.enterName($event)"></w-text-field>
+  <w-btn variant="filled" block size="lg" on:click="booking.book()">Book visit</w-btn>
+  <logic :if="booking.problem">
+    <w-alert type="error" variant="tonal" title="Not booked" :text="booking.problem"></w-alert>
+  </logic>
+  <logic :if="booking.confirmation">
+    <w-alert type="success" variant="tonal" title="Booked" :text="booking.confirmation"></w-alert>
+  </logic>
+</section>

@@ -1,0 +1,7 @@
+.site { width: min(100% - 2rem, 64rem); margin-inline: auto; padding-block: var(--w-space-12) var(--w-space-16); }
+.site__header { margin-bottom: var(--w-space-8); }
+.site__name { margin: 0 0 var(--w-space-2); font-weight: 700; letter-spacing: 0.24em; color: var(--w-primary); }
+.site__header h1 { margin: 0; font-size: clamp(2.25rem, 7vw, 3.25rem); line-height: 1.05; letter-spacing: -0.03em; }
+.site__lead { margin: var(--w-space-3) 0 0; color: var(--w-text-subtle); font-size: 1.125rem; }
+.site__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--w-space-6); align-items: start; }
+@media (min-width: 56rem) { .site__main { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }

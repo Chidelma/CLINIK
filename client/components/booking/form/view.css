@@ -1,0 +1,10 @@
+.panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--w-space-5); min-width: 0; padding: var(--w-space-6); background: var(--w-surface); border: 1px solid var(--clinic-line); border-radius: 1rem; }
+.panel h2 { margin: 0; font-size: 1.25rem; }
+.calendar { display: flex; justify-content: center; min-width: 0; max-width: 100%; }
+.calendar w-date-picker { max-width: 100%; }
+.times h3 { margin: 0 0 var(--w-space-3); font-size: 1rem; }
+.times__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); gap: var(--w-space-2); }
+.time { min-height: 2.75rem; font: inherit; font-variant-numeric: tabular-nums; color: var(--w-text); background: var(--w-surface); border: 1px solid var(--clinic-line); border-radius: 0.6rem; cursor: pointer; }
+.time:hover { border-color: var(--w-primary); }
+.time[aria-pressed="true"] { color: var(--w-on-primary); background: var(--w-primary); border-color: var(--w-primary); }
+.hint { margin: var(--w-space-2) 0 0; color: var(--w-text-subtle); }
