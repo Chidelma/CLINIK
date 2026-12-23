@@ -56,10 +56,12 @@ export default class VisitService {
 
   private requireAllowed(visit: StoredVisit): void {
     const earliest = this.clinicTimeService.earliestStart(new Date())
-    const allowed = this.visitRulesService.isWithinHours(visit.start)
-      && this.visitRulesService.endsBeforeClosing(visit.finish)
-      && this.visitRulesService.isBookingAllowed({ date: visit.date, minute: visit.start }, earliest)
-    if (!allowed) {
+    const answers = [
+      this.visitRulesService.isWithinHours(visit.start),
+      this.visitRulesService.endsBeforeClosing(visit.finish),
+      this.visitRulesService.isBookingAllowed({ date: visit.date, minute: visit.start }, earliest),
+    ]
+    if (answers.includes(false)) {
       throw new BookingRejected('A visit must be inside opening hours and start at least 2 hours from now.')
     }
   }

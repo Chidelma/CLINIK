@@ -34,13 +34,7 @@ export default class BookingService {
   }
 
   async chooseDay(event: DayEvent): Promise<void> {
-    const day = event.detail?.value
-    if (!day) {
-      return
-    }
-    this.clear()
-    this.date = day
-    await this.report(async () => this.load())
+    await this.report(async () => this.showDay(this.dayOf(event)))
   }
 
   chooseTime(event: FieldEvent): void {
@@ -55,6 +49,19 @@ export default class BookingService {
   async book(): Promise<void> {
     this.clear()
     await this.report(async () => this.send())
+  }
+
+  private dayOf(event: DayEvent): string {
+    return { value: '', ...event.detail }.value
+  }
+
+  private async showDay(day: string): Promise<void> {
+    if (!day) {
+      return
+    }
+    this.clear()
+    this.date = day
+    await this.load()
   }
 
   private clear(): void {
@@ -93,9 +100,13 @@ export default class BookingService {
   }
 
   private requireComplete(): void {
-    if (!this.date || !this.start || !this.patient.trim()) {
+    if (this.isIncomplete()) {
       throw new Error('Choose a day and a time, and write your name.')
     }
+  }
+
+  private isIncomplete(): boolean {
+    return [this.date, this.start, this.patient.trim()].includes('')
   }
 
   private async report(action: () => Promise<void>): Promise<void> {
