@@ -106,4 +106,28 @@ describe('Scheduler', () => {
 
         expect(appointments.length).toEqual(1)
     })
+
+    test('A booking lasts as long as its visit type', () => {
+
+        const date = nextClinicDayAt(10)
+
+        const appointment = scheduler.bookAppointments(AppointmentType.Standard, date, 'Samuel')
+
+        expect(appointment?.endTime).toEqual(nextClinicDayAt(11))
+    })
+
+    test('A booking that starts inside another one is refused', () => {
+
+        scheduler.bookAppointments(AppointmentType.Standard, nextClinicDayAt(10), 'Samuel')
+
+        expect(scheduler.bookAppointments(AppointmentType.CheckIn, nextClinicDayAt(10, 30), 'Alex')).toBeNull()
+        expect(scheduler.bookAppointments(AppointmentType.CheckIn, nextClinicDayAt(11), 'Alex')).not.toBeNull()
+    })
+
+    test('A visit must not end after closing time', () => {
+
+        expect(scheduler.bookAppointments(AppointmentType.Standard, nextClinicDayAt(16, 30), 'Alex')).toBeNull()
+        expect(scheduler.getAvailableAppointments(AppointmentType.Standard, nextClinicDayAt(10))).not.toContainEqual(nextClinicDayAt(16, 30))
+        expect(scheduler.bookAppointments(AppointmentType.Standard, nextClinicDayAt(16), 'Alex')).not.toBeNull()
+    })
 })

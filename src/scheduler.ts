@@ -76,6 +76,10 @@ export class Scheduler {
         )
     }
 
+    private endsBeforeClosing(endTime: Date): boolean {
+        return Scheduler.getMinutesSinceMidnight(endTime) <= Scheduler.getMinutesSinceMidnight(this.closingTime)
+    }
+
     /**
      * Checks if a time slot is available for booking.
      * @param {Date} startTime - The start time of the proposed appointment.
@@ -111,7 +115,7 @@ export class Scheduler {
             
             const endTime = new Date(currentTime.getTime() + duration * Scheduler.minute)
 
-            if(endTime.getHours() > 17) break
+            if(!this.endsBeforeClosing(endTime)) break
 
             if(this.isTimeSlotAvailable(currentTime, endTime) && 
                 Scheduler.isWithinClincHours(currentTime, this.openingTime, this.closingTime) &&
@@ -137,10 +141,11 @@ export class Scheduler {
 
         const duration = this.getAppointmentDuration(type) 
 
-        const endTime = new Date(startTime.getTime() + duration + Scheduler.minute)
+        const endTime = new Date(startTime.getTime() + duration * Scheduler.minute)
 
         if(!this.isTimeSlotAvailable(startTime, endTime) ||
             !Scheduler.isWithinClincHours(startTime, this.openingTime, this.closingTime) ||
+            !this.endsBeforeClosing(endTime) ||
             !Scheduler.isBookingAllowed(startTime)) return null
 
         const appointment: Appointment = {
