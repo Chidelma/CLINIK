@@ -1,3 +1,4 @@
 :root { --w-primary: #3b4cca; --w-on-primary: #ffffff; --w-surface: #ffffff; --w-text: #171a2b; --w-text-subtle: #555a74; --clinic-line: #dcdfee; }
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; color: var(--w-text); background: #f3f4fb; font-family: var(--w-font-family); }
+.w-text-field .w-text-field-input:focus-visible { outline: none; }
