@@ -21,7 +21,7 @@ for (const [name, width, height, days] of [['desktop', 1280, 900, 2], ['mobile',
     const date = ClinicDay.ahead(days)
     await page.locator(`w-date-picker [data-date="${date}"]`).click()
     await page.getByRole('button', { name: '10:00', exact: true }).click()
-    await page.getByRole('textbox', { name: 'Your name' }).fill('Alex')
+    await page.getByRole('textbox', { name: 'Your name' }).pressSequentially('Alex')
     await page.getByRole('button', { name: 'Book visit' }).click()
     await expect(page.getByRole('alert')).toContainText(`${date} from 10:00 to 11:00, for Alex.`)
     await expect(page.getByRole('table', { name: 'Visits of the day' })).toContainText('Standard visit')
