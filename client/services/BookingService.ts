@@ -12,6 +12,11 @@ export default class BookingService {
     'initial-consultation': 'Initial consultation', standard: 'Standard visit', 'check-in': 'Check-in',
   }
 
+  private static readonly TIMES_NOT_LOADED = 'Choose a day to see the free times.'
+  private static readonly VISITS_NOT_LOADED = 'Choose a day to see its visits.'
+  private static readonly NOT_BOOKED = 'Not booked'
+  private static readonly NOT_LOADED = 'Not loaded'
+
   @Needs
   readonly visitClient!: VisitClient
 
@@ -22,19 +27,22 @@ export default class BookingService {
   timezone = ''
   times: string[] = []
   visits: VisitTime[] = []
-  timesNote = 'Choose a day to see the free times.'
-  visitsNote = 'Choose a day to see its visits.'
+  timesNote = BookingService.TIMES_NOT_LOADED
+  visitsNote = BookingService.VISITS_NOT_LOADED
+  problemTitle = ''
   problem = ''
   confirmation = ''
+  private sending?: Promise<void>
 
   async chooseType(event: FieldEvent): Promise<void> {
     this.clear()
     this.type = event.target.value
-    await this.report(async () => this.load())
+    this.forgetDay()
+    await this.report(BookingService.NOT_LOADED, async () => this.load())
   }
 
   async chooseDay(event: DayEvent): Promise<void> {
-    await this.report(async () => this.showDay(this.dayOf(event)))
+    await this.report(BookingService.NOT_LOADED, async () => this.showDay(this.dayOf(event)))
   }
 
   chooseTime(event: FieldEvent): void {
@@ -47,8 +55,18 @@ export default class BookingService {
   }
 
   async book(): Promise<void> {
+    await this.oneBooking()
+  }
+
+  private oneBooking(): Promise<void> {
+    this.sending ??= this.bookAndRelease()
+    return this.sending
+  }
+
+  private async bookAndRelease(): Promise<void> {
     this.clear()
-    await this.report(async () => this.send())
+    await this.report(BookingService.NOT_BOOKED, async () => this.send())
+    this.sending = undefined
   }
 
   private dayOf(event: DayEvent): string {
@@ -61,6 +79,7 @@ export default class BookingService {
     }
     this.clear()
     this.date = day
+    this.forgetDay()
     await this.loadDay()
   }
 
@@ -81,24 +100,45 @@ export default class BookingService {
     await this.loadVisits()
   }
 
+  private forgetDay(): void {
+    this.times = []
+    this.visits = []
+    this.timesNote = BookingService.TIMES_NOT_LOADED
+    this.visitsNote = BookingService.VISITS_NOT_LOADED
+  }
+
   private async loadTimes(): Promise<void> {
-    const free = await this.visitClient.freeTimes(this.type, this.date) as FreeTimes
-    this.times = free.times
-    this.timezone = free.timezone
-    this.timesNote = 'There is no free time on this day.'
+    this.showTimes(await this.visitClient.freeTimes(this.type, this.date) as FreeTimes)
+  }
+
+  private showTimes(free: FreeTimes): void {
+    if (this.isChosen(free.date, free.type)) {
+      this.times = free.times
+      this.timezone = free.timezone
+      this.timesNote = 'There is no free time on this day.'
+    }
   }
 
   private async loadVisits(): Promise<void> {
-    const day = await this.visitClient.visits(this.date) as DayVisits
-    this.visits = day.visits.map((visit) => ({ ...visit, label: BookingService.LABELS[visit.type] }))
-    this.visitsNote = 'No visit is booked on this day.'
+    this.showVisits(await this.visitClient.visits(this.date) as DayVisits)
+  }
+
+  private showVisits(day: DayVisits): void {
+    if (day.date === this.date) {
+      this.visits = day.visits.map((visit) => ({ ...visit, label: BookingService.LABELS[visit.type] }))
+      this.visitsNote = 'No visit is booked on this day.'
+    }
+  }
+
+  private isChosen(date: string, type: string): boolean {
+    return [date, type].join() === [this.date, this.type].join()
   }
 
   private async send(): Promise<void> {
     this.requireComplete()
     const visit = await this.requested()
-    await this.loadDay()
     this.confirmation = `${visit.date} from ${visit.start} to ${visit.end}, for ${visit.patient}.`
+    await this.reload()
   }
 
   private async requested(): Promise<Visit> {
@@ -106,9 +146,13 @@ export default class BookingService {
     try {
       return await this.visitClient.book(request) as Visit
     } catch (error) {
-      await this.loadDay()
+      await this.reload()
       throw error
     }
+  }
+
+  private async reload(): Promise<void> {
+    await this.report(BookingService.NOT_LOADED, async () => this.loadDay())
   }
 
   private requireComplete(): void {
@@ -121,11 +165,12 @@ export default class BookingService {
     return [this.date, this.start, this.patient.trim()].includes('')
   }
 
-  private async report(action: () => Promise<void>): Promise<void> {
+  private async report(title: string, action: () => Promise<void>): Promise<void> {
     try {
       await action()
     } catch (error) {
       const { message } = { message: (error as Error).message, ...Behaviors.errorBody<Problem>(error) }
+      this.problemTitle = title
       this.problem = message
     }
   }

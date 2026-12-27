@@ -25,20 +25,140 @@ export default class BookingServiceTest {
     booking.enterName({ target: { value: 'Alex' } })
     this.refuseNextBooking()
     await booking.book()
-    Assert.equals([['11:00'], 'This time is already taken.'], [booking.times, booking.problem])
+    Assert.equals([['11:00'], 'This time is already taken.', 'Not booked'], [booking.times, booking.problem, booking.problemTitle])
+  }
+
+  async testForgetsTheEarlierDayWhenTheNextDayCannotBeLoaded(): Promise<void> {
+    const booking = this.booking()
+    await booking.chooseDay({ detail: { value: '2030-01-02' } })
+    this.failFreeTimes()
+    await booking.chooseDay({ detail: { value: '2030-01-03' } })
+    Assert.equals(
+      [[], [], 'Choose a day to see the free times.', 'Choose a day to see its visits.'],
+      [booking.times, booking.visits, booking.timesNote, booking.visitsNote],
+    )
+  }
+
+  async testForgetsTheEarlierTypeWhenTheNextTypeCannotBeLoaded(): Promise<void> {
+    const booking = this.booking()
+    await booking.chooseDay({ detail: { value: '2030-01-02' } })
+    this.failFreeTimes()
+    await booking.chooseType({ target: { value: 'check-in' } })
+    Assert.equals([[], [], 'Not loaded'], [booking.times, booking.visits, booking.problemTitle])
+  }
+
+  async testKeepsTheTimesOfTheChosenDayWhenAnEarlierAnswerIsSlow(): Promise<void> {
+    const booking = this.booking()
+    const answerEarlierDay = this.slowFreeTimes('2030-01-02')
+    const earlier = booking.chooseDay({ detail: { value: '2030-01-02' } })
+    await booking.chooseDay({ detail: { value: '2030-01-03' } })
+    answerEarlierDay()
+    await earlier
+    Assert.equals(['12:00'], booking.times)
+  }
+
+  async testKeepsTheVisitsOfTheChosenDayWhenAnEarlierAnswerIsSlow(): Promise<void> {
+    const booking = this.booking()
+    const answerEarlierDay = this.slowVisits('2030-01-02')
+    const earlier = booking.chooseDay({ detail: { value: '2030-01-02' } })
+    await this.pendingCalls()
+    await booking.chooseDay({ detail: { value: '2030-01-03' } })
+    answerEarlierDay()
+    await earlier
+    Assert.equals(['12:00'], booking.visits.map((visit) => visit.start))
+  }
+
+  async testSendsOneBookingWhenTheButtonIsPressedTwice(): Promise<void> {
+    const booking = this.booking()
+    const sent = this.recordBookings()
+    await booking.chooseDay({ detail: { value: '2030-01-02' } })
+    booking.chooseTime({ target: { value: '10:00' } })
+    booking.enterName({ target: { value: 'Alex' } })
+    await Promise.all([booking.book(), booking.book()])
+    Assert.equals([1, ''], [sent.length, booking.problem])
+    booking.chooseTime({ target: { value: '10:00' } })
+    await booking.book()
+    Assert.equals(2, sent.length)
+  }
+
+  async testSaysBookedWhenTheReloadAfterTheBookingFails(): Promise<void> {
+    const booking = this.booking()
+    await booking.chooseDay({ detail: { value: '2030-01-02' } })
+    booking.chooseTime({ target: { value: '10:00' } })
+    booking.enterName({ target: { value: 'Alex' } })
+    this.failFreeTimes()
+    await booking.book()
+    Assert.equals('2030-01-02 from 10:00 to 11:00, for Alex.', booking.confirmation)
+  }
+
+  async testTitlesALoadFailureAsNotLoaded(): Promise<void> {
+    const booking = this.booking()
+    this.failFreeTimes()
+    await booking.chooseDay({ detail: { value: '2030-01-02' } })
+    Assert.equals(['Not loaded', 'Failed to fetch'], [booking.problemTitle, booking.problem])
+  }
+
+  async testKeepsTheRefusalWhenTheReloadAfterItFails(): Promise<void> {
+    const booking = this.booking()
+    await booking.chooseDay({ detail: { value: '2030-01-02' } })
+    booking.chooseTime({ target: { value: '10:00' } })
+    booking.enterName({ target: { value: 'Alex' } })
+    this.refuseNextBooking()
+    this.failFreeTimes()
+    await booking.book()
+    Assert.equals(['Not booked', 'This time is already taken.'], [booking.problemTitle, booking.problem])
   }
 
   private refuseNextBooking(): void {
-    this.visitClient.freeTimes = async () => ({ times: ['11:00'], timezone: 'America/Toronto' })
+    this.visitClient.freeTimes = async (type: string, date: string) => ({ type, date, minutes: 60, times: ['11:00'], timezone: 'America/Toronto' })
     this.visitClient.book = async () => {
       throw new Error('This time is already taken.')
     }
   }
 
+  private pendingCalls(): Promise<void> {
+    return new Promise((resolve) => setTimeout(resolve))
+  }
+
+  private failFreeTimes(): void {
+    this.visitClient.freeTimes = async () => {
+      throw new Error('Failed to fetch')
+    }
+  }
+
+  private slowFreeTimes(slowDay: string): () => void {
+    const gate = Promise.withResolvers<void>()
+    this.visitClient.freeTimes = async (type: string, date: string) => {
+      await (date === slowDay ? gate.promise : undefined)
+      return { type, date, minutes: 60, times: [date === slowDay ? '09:00' : '12:00'], timezone: 'America/Toronto' }
+    }
+    return () => gate.resolve()
+  }
+
+  private slowVisits(slowDay: string): () => void {
+    const gate = Promise.withResolvers<void>()
+    this.visitClient.visits = async (date: string) => {
+      await (date === slowDay ? gate.promise : undefined)
+      const start = date === slowDay ? '09:00' : '12:00'
+      return { date, timezone: 'America/Toronto', visits: [{ type: 'standard', start, end: '13:00' }] }
+    }
+    return () => gate.resolve()
+  }
+
+  private recordBookings(): unknown[] {
+    const sent: unknown[] = []
+    const book = this.visitClient.book.bind(this.visitClient)
+    this.visitClient.book = async (request) => {
+      sent.push(request)
+      return book(request)
+    }
+    return sent
+  }
+
   private booking(): BookingService {
     this.visitClient = {
-      freeTimes: async () => ({ times: ['10:00'], timezone: 'America/Toronto' }),
-      visits: async () => ({ visits: [{ type: 'standard', start: '10:00', end: '11:00' }] }),
+      freeTimes: async (type: string, date: string) => ({ type, date, times: ['10:00'], timezone: 'America/Toronto' }),
+      visits: async (date: string) => ({ date, visits: [{ type: 'standard', start: '10:00', end: '11:00' }] }),
       book: async () => ({ date: '2030-01-02', start: '10:00', end: '11:00', patient: 'Alex' }),
     } as unknown as VisitClient
     return this.construct(BookingService)

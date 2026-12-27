@@ -22,7 +22,7 @@
   <w-text-field label="Your name" maxlength="80" :value="booking.patient" on:input="booking.enterName($event)"></w-text-field>
   <w-btn variant="filled" block size="lg" on:click="booking.book()">Book visit</w-btn>
   <logic :if="booking.problem">
-    <w-alert type="error" variant="tonal" title="Not booked" :text="booking.problem"></w-alert>
+    <w-alert type="error" variant="tonal" :title="booking.problemTitle" :text="booking.problem"></w-alert>
   </logic>
   <logic :if="booking.confirmation">
     <w-alert type="success" variant="tonal" title="Booked" :text="booking.confirmation"></w-alert>
