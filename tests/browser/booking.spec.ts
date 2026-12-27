@@ -48,5 +48,17 @@ test('books in the next month and shows why a taken time is refused', async ({ p
   await page.request.post('/visits', { data: { type: 'standard', date, start: '14:00', patient: 'Kim' } })
   await page.getByRole('button', { name: 'Book visit' }).click()
   await expect(page.getByRole('alert')).toContainText('This time is already taken.')
+  await expect(page.getByRole('alert')).toContainText('Not booked')
   await nothingPastTheEdge(page)
+})
+
+test('the visit type, the name and the month controls are at least 44 px high', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Next month', exact: true })).toBeVisible()
+  const heights = await page
+    .locator('div.w-select, .w-text-field-control, .w-date-picker-nav, .w-date-picker-title')
+    .evaluateAll((controls) => controls.map((control) => control.getBoundingClientRect().height))
+  expect(heights).toHaveLength(5)
+  expect(Math.min(...heights)).toBeGreaterThanOrEqual(44)
 })
