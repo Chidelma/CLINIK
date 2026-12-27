@@ -9,6 +9,8 @@ import type { VisitSpan } from '/models/VisitSpan.ts'
 
 @Service
 export default class VisitService {
+  private static readonly HOUR_MINUTES = 60
+
   @Needs
   clinicSettingsService!: ClinicSettingsService
 
@@ -65,8 +67,14 @@ export default class VisitService {
       this.visitRulesService.isBookingAllowed({ date: visit.date, minute: visit.start }, earliest),
     ]
     if (answers.includes(false)) {
-      throw new BookingRejected('A visit must be inside opening hours, start on the hour or half hour, and be at least 2 hours from now.')
+      throw new BookingRejected(`A visit must be inside opening hours, start on the hour or half hour, and be at least ${this.noticeText()} from now.`)
     }
+  }
+
+  private noticeText(): string {
+    const { notice } = this.clinicSettingsService.read()
+    const [count, unit]: [number, string] = notice % VisitService.HOUR_MINUTES === 0 ? [notice / VisitService.HOUR_MINUTES, 'hour'] : [notice, 'minute']
+    return new Intl.NumberFormat('en', { style: 'unit', unit, unitDisplay: 'long' }).format(count)
   }
 
   private async requireAdded(visit: StoredVisit): Promise<void> {

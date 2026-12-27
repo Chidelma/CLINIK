@@ -34,11 +34,24 @@ export default class VisitServiceTest {
     Assert.equals([{ type: 'standard', start: '10:00', end: '11:00', patient: 'Alex' }], day.visits)
   }
 
+  async testTheRefusalNamesTheConfiguredNotice(): Promise<void> {
+    Assert.equals(
+      ['1 hour', '2 hours', '90 minutes'],
+      [await this.noticeInRefusal(60), await this.noticeInRefusal(120), await this.noticeInRefusal(90)],
+    )
+  }
+
+  private async noticeInRefusal(notice: number): Promise<string> {
+    const late = { ...this.request('10:00', 'standard'), date: '2000-01-02' }
+    const error = await this.visits(notice).book(late).catch((failure: Error) => failure)
+    return (error as Error).message.split('at least ')[1].split(' from now')[0]
+  }
+
   private request(start: string, type: string): BookingRequest {
     return { type, date: '2030-01-02', start, patient: ' Alex ' }
   }
 
-  private visits(): VisitService {
+  private visits(notice = 120): VisitService {
     const taken: StoredVisit[] = []
     this.visitStoreService = {
       ofDay: async () => taken,
@@ -49,7 +62,7 @@ export default class VisitServiceTest {
       },
     } as unknown as VisitStoreService
     this.clinicSettingsService = {
-      read: () => ({ timezone: 'America/Toronto', opens: '09:00', closes: '17:00', notice: 120 }),
+      read: () => ({ timezone: 'America/Toronto', opens: '09:00', closes: '17:00', notice }),
     } as unknown as ClinicSettingsService
     const time = new ClinicTimeService()
     time.clinicSettingsService = this.clinicSettingsService
