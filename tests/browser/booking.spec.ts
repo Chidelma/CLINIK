@@ -99,3 +99,11 @@ test('a screen reader hears the number of free times, not the whole list', async
   await expect(page.getByRole('status').filter({ hasText: 'free time' })).toHaveText('15 free times.')
   expect(await page.locator('.times__grid').evaluate((grid) => grid.closest('[aria-live], [role="status"]'))).toBeNull()
 })
+
+test('says that the clinic had a problem when the server fails', async ({ page }) => {
+  await page.goto('/')
+  await page.route('**/free-times**', (route) => route.fulfill({ status: 500, body: '' }))
+  await page.getByRole('button', { name: 'Next month', exact: true }).click()
+  await page.locator(`w-date-picker [data-date="${inNextMonth(18)}"]`).click()
+  await expect(page.getByRole('alert')).toContainText('The clinic had a problem. Try again in a few minutes.')
+})

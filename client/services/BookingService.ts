@@ -20,6 +20,9 @@ export default class BookingService {
   private static readonly NOT_LOADED = 'Not loaded'
   private static readonly UNREACHABLE = 'The clinic could not be reached. Check your connection and try again.'
 
+  private static readonly SERVER_FAULT = 'The clinic had a problem. Try again in a few minutes.'
+  private static readonly FIRST_SERVER_STATUS = 500
+
   @Needs
   readonly visitClient!: VisitClient
 
@@ -190,10 +193,22 @@ export default class BookingService {
       await action()
     } catch (error) {
       this.problemTitle = title
-      const { name, message: raw } = error as Error
-      const said: Record<string, string> = { [name]: raw, TypeError: BookingService.UNREACHABLE, BehaviorError: BookingService.UNREACHABLE }
-      const { message } = { message: said[name], ...Behaviors.errorBody<Problem>(error) }
-      this.problem = message
+      this.problem = this.textOf(error as BehaviorError)
     }
+  }
+
+  private textOf(error: BehaviorError): string {
+    const { message } = { message: this.ownText(error), ...this.answerOf(error) }
+    return message
+  }
+
+  private ownText({ name, message, code }: BehaviorError): string {
+    const said: Record<string, string> = { [name]: message, TypeError: BookingService.UNREACHABLE, BehaviorError: BookingService.UNREACHABLE }
+    const answered: Record<string, string> = { HTTP_STATUS: BookingService.SERVER_FAULT }
+    return answered[String(code)] ?? said[name]
+  }
+
+  private answerOf(error: BehaviorError): Problem | undefined {
+    return Number(error.status) >= BookingService.FIRST_SERVER_STATUS ? undefined : Behaviors.errorBody<Problem>(error)
   }
 }

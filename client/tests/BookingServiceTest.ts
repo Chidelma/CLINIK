@@ -137,6 +137,15 @@ export default class BookingServiceTest {
     Assert.equals(['1 free time.', '2 free times.', 'There is no free time on this day.'], [one, two, booking.timesNote])
   }
 
+  async testHasItsOwnTextForAServerError(): Promise<void> {
+    const booking = this.booking()
+    this.visitClient.freeTimes = async () => {
+      throw Object.assign(new Error('HTTP 500'), { name: 'BehaviorError', code: 'HTTP_STATUS', status: 500 })
+    }
+    await booking.chooseDay({ detail: { value: '2030-01-02' } })
+    Assert.equals('The clinic had a problem. Try again in a few minutes.', booking.problem)
+  }
+
   private refuseNextBooking(): void {
     this.visitClient.freeTimes = async (type: string, date: string) => ({ type, date, minutes: 60, times: ['11:00'], timezone: 'America/Toronto' })
     this.visitClient.book = async () => {
