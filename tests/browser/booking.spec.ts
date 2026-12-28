@@ -82,3 +82,10 @@ test('says in plain words that the clinic cannot be reached', async ({ page }) =
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.screenshot({ path: 'dist/screenshots/unreachable-desktop.png', fullPage: true, animations: 'disabled' })
 })
+
+test('a screen reader hears the number of free times, not the whole list', async ({ page }) => {
+  await page.goto('/')
+  await page.locator(`w-date-picker [data-date="${ClinicDay.ahead(8)}"]`).click()
+  await expect(page.getByRole('status').filter({ hasText: 'free time' })).toHaveText('15 free times.')
+  expect(await page.locator('.times__grid').evaluate((grid) => grid.closest('[aria-live], [role="status"]'))).toBeNull()
+})

@@ -124,6 +124,19 @@ export default class BookingServiceTest {
     Assert.equals('The clinic could not be reached. Check your connection and try again.', booking.problem)
   }
 
+  async testTellsAScreenReaderOnlyHowManyTimesAreFree(): Promise<void> {
+    const booking = this.booking()
+    await booking.chooseDay({ detail: { value: '2030-01-02' } })
+    const one = booking.timesStatus
+    this.refuseNextBooking()
+    this.visitClient.freeTimes = async (type: string, date: string) => ({ type, date, minutes: 60, times: ['10:00', '11:00'], timezone: 'America/Toronto' })
+    await booking.chooseDay({ detail: { value: '2030-01-03' } })
+    const two = booking.timesStatus
+    this.visitClient.freeTimes = async (type: string, date: string) => ({ type, date, minutes: 60, times: [], timezone: 'America/Toronto' })
+    await booking.chooseDay({ detail: { value: '2030-01-04' } })
+    Assert.equals(['1 free time.', '2 free times.', 'There is no free time on this day.'], [one, two, booking.timesStatus])
+  }
+
   private refuseNextBooking(): void {
     this.visitClient.freeTimes = async (type: string, date: string) => ({ type, date, minutes: 60, times: ['11:00'], timezone: 'America/Toronto' })
     this.visitClient.book = async () => {

@@ -5,7 +5,8 @@
   <div class="calendar">
     <w-date-picker title="Day" show-adjacent-months :min="booking.firstDay" :value="booking.date" on:change="booking.chooseDay($event)"></w-date-picker>
   </div>
-  <div class="times" aria-live="polite">
+  <div class="times">
+    <p class="spoken" role="status">{booking.timesStatus}</p>
     <h3>Free times</h3>
     <logic :if="booking.times.length">
       <div class="times__grid" role="group" aria-label="Free times">

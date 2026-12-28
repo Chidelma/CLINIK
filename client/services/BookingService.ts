@@ -32,6 +32,7 @@ export default class BookingService {
   visits: VisitTime[] = []
   timesNote = BookingService.TIMES_NOT_LOADED
   visitsNote = BookingService.VISITS_NOT_LOADED
+  timesStatus = BookingService.TIMES_NOT_LOADED
   problemTitle = ''
   problem = ''
   confirmation = ''
@@ -117,6 +118,7 @@ export default class BookingService {
     this.times = []
     this.visits = []
     this.timesNote = BookingService.TIMES_NOT_LOADED
+    this.timesStatus = BookingService.TIMES_NOT_LOADED
     this.visitsNote = BookingService.VISITS_NOT_LOADED
   }
 
@@ -129,7 +131,13 @@ export default class BookingService {
       this.times = free.times
       this.timezone = free.timezone
       this.timesNote = 'There is no free time on this day.'
+      this.timesStatus = this.countOf(free.times.length)
     }
+  }
+
+  private countOf(count: number): string {
+    const counted = count === 1 ? '1 free time.' : `${count} free times.`
+    return count === 0 ? this.timesNote : counted
   }
 
   private async loadVisits(): Promise<void> {

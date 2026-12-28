@@ -9,3 +9,4 @@
 .time[aria-pressed="true"] { color: var(--w-on-primary); background: var(--w-primary); border-color: var(--w-primary); }
 .hint { margin: var(--w-space-2) 0 0; color: var(--w-text-subtle); }
 .panel .w-text-field-input:focus-visible { outline: none; }
+.spoken { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
