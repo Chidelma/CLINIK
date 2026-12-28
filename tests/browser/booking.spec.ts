@@ -8,6 +8,8 @@ const inNextMonth = (number: number) => {
   return day.toISOString().slice(0, 10)
 }
 
+const clinicToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date())
+
 const nothingPastTheEdge = async (page: Page) =>
   expect(await page.evaluate(() => {
     const width = document.documentElement.clientWidth
@@ -72,7 +74,7 @@ test('the visit type, the name and the month controls are at least 44 px high', 
 
 test('the calendar does not offer a past day', async ({ page }) => {
   await page.goto('/')
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date())
+  const today = clinicToday()
   await expect(page.locator(`w-date-picker [data-date="${today}"]`)).toBeEnabled()
   const lastMonthEnd = new Date(Date.parse(`${today.slice(0, 8)}01T00:00:00Z`) - 86400000).toISOString().slice(0, 10)
   await page.getByRole('button', { name: 'Previous month', exact: true }).click()
@@ -115,19 +117,26 @@ test('offers no day until the clinic has named today', async ({ page }) => {
   await expect(page.locator('w-date-picker')).toHaveCount(0)
   await page.unroute('**/today')
   await page.getByRole('button', { name: 'Try again' }).click()
-  await expect(page.locator(`w-date-picker [data-date="${inNextMonth(1)}"]`)).toHaveCount(1)
+  await expect(page.locator('w-date-picker')).toHaveAttribute('min', clinicToday())
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 
 test('leaves a day unmarked when its times cannot be loaded, and loads it on the next press', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
+  const picker = page.locator('w-date-picker')
+  await expect(picker).toHaveAttribute('min', clinicToday())
   await page.route('**/free-times**', (route) => route.abort())
   await page.getByRole('button', { name: 'Next month', exact: true }).click()
   const day = page.locator(`w-date-picker [data-date="${inNextMonth(19)}"]`)
   await day.click()
   await expect(page.getByRole('alert')).toContainText('The clinic could not be reached.')
   await expect(day).toHaveAttribute('aria-selected', 'false')
+  await expect(picker).toHaveAttribute('min', clinicToday())
+  await page.screenshot({ path: 'dist/screenshots/unmarked-mobile.png', fullPage: true, animations: 'disabled' })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.screenshot({ path: 'dist/screenshots/unmarked-desktop.png', fullPage: true, animations: 'disabled' })
   await page.unroute('**/free-times**')
   await day.click()
   await expect(day).toHaveAttribute('aria-selected', 'true')
