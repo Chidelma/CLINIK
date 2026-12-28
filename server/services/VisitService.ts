@@ -4,6 +4,7 @@ import type { FreeTimes } from '/models/FreeTimes.ts'
 import type { ListedVisit } from '/models/ListedVisit.ts'
 import type { NamedSpan } from '/models/NamedSpan.ts'
 import type { StoredVisit } from '/models/StoredVisit.ts'
+import type { Today } from '/models/Today.ts'
 import type { Visit } from '/models/Visit.ts'
 import type { VisitSpan } from '/models/VisitSpan.ts'
 
@@ -26,6 +27,10 @@ export default class VisitService {
   @Needs
   visitStoreService!: VisitStoreService
 
+  today(): Today {
+    return { date: this.clinicTimeService.dayOf(new Date()) }
+  }
+
   async visitsOfDay(date: string): Promise<DayVisits> {
     const spans = await this.visitStoreService.ofDay(this.requestCheckService.date(date))
     return { date, timezone: this.zone(), visits: spans.map((span) => this.listedVisit(span)) }
@@ -33,7 +38,7 @@ export default class VisitService {
 
   async freeTimes(type: string, date: string): Promise<FreeTimes> {
     const minutes = this.visitRulesService.minutesOf(type)
-    const taken = await this.visitStoreService.ofDay(this.requestCheckService.date(date))
+    const taken = await this.visitStoreService.ofDay(this.comingDay(date))
     const earliest = this.clinicTimeService.earliestStart(new Date())
     const starts = this.visitRulesService.freeStarts(type, date, taken, earliest)
     return { date, type, timezone: this.zone(), minutes, times: starts.map((start) => this.clinicTimeService.clockOf(start)) }
@@ -44,6 +49,14 @@ export default class VisitService {
     this.requireAllowed(visit)
     await this.requireAdded(visit)
     return this.answer(visit)
+  }
+
+  private comingDay(date: string): string {
+    const day = this.requestCheckService.date(date)
+    if (day < this.today().date) {
+      throw new BookingRejected('This day is past. Choose today or a later day.')
+    }
+    return day
   }
 
   private requested(request: BookingRequest): StoredVisit {

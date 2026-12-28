@@ -3,7 +3,7 @@
   <w-select label="Visit type" :value="booking.type" on:change="booking.chooseType($event)"
     items='[{"title":"Initial consultation, 90 minutes","value":"initial-consultation"},{"title":"Standard visit, 60 minutes","value":"standard"},{"title":"Check-in, 30 minutes","value":"check-in"}]'></w-select>
   <div class="calendar">
-    <w-date-picker title="Day" show-adjacent-months :value="booking.date" on:change="booking.chooseDay($event)"></w-date-picker>
+    <w-date-picker title="Day" show-adjacent-months :min="booking.firstDay" :value="booking.date" on:change="booking.chooseDay($event)"></w-date-picker>
   </div>
   <div class="times" aria-live="polite">
     <h3>Free times</h3>

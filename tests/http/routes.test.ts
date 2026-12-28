@@ -89,6 +89,17 @@ describe('visits of a day', () => {
 })
 
 describe('free times', () => {
+  test('refuses a past day with 422', async () => {
+    const answer = await get(`/free-times?type=standard&date=${ClinicDay.ahead(-2)}`)
+    expect(answer.status).toBe(422)
+    expect(await answer.json()).toEqual({ code: 'booking-rejected', message: 'This day is past. Choose today or a later day.' })
+  })
+
+  test('names today in the clinic zone', async () => {
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date())
+    expect(await (await get('/today')).json()).toEqual({ date: today })
+  })
+
   test('leaves out booked times and times that end after closing', async () => {
     const date = ClinicDay.ahead(6)
     await post(booking(date, '10:00'))

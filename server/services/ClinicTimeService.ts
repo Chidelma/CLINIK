@@ -15,6 +15,10 @@ export default class ClinicTimeService {
     return this.wallTime(new Date(now.getTime() + notice * ClinicTimeService.MINUTE), timezone)
   }
 
+  dayOf(instant: Date): string {
+    return this.wallTime(instant, this.clinicSettingsService.read().timezone).date
+  }
+
   minuteOf(clock: string): number {
     const [hour, minute] = clock.split(ClinicTimeService.SEPARATOR).map(Number)
     return hour * ClinicTimeService.HOUR_MINUTES + minute

@@ -3,6 +3,7 @@ import type { DayVisits } from '/models/DayVisits.ts'
 import type { FieldEvent } from '/models/FieldEvent.ts'
 import type { FreeTimes } from '/models/FreeTimes.ts'
 import type { Problem } from '/models/Problem.ts'
+import type { Today } from '/models/Today.ts'
 import type { Visit } from '/models/Visit.ts'
 import type { VisitTime } from '/models/VisitTime.ts'
 
@@ -22,6 +23,7 @@ export default class BookingService {
 
   type = 'standard'
   date = ''
+  firstDay = ''
   start = ''
   patient = ''
   timezone = ''
@@ -33,6 +35,11 @@ export default class BookingService {
   problem = ''
   confirmation = ''
   private sending?: Promise<void>
+
+  @OnStart
+  async loadFirstDay(): Promise<void> {
+    await this.report(BookingService.NOT_LOADED, async () => this.showFirstDay())
+  }
 
   async chooseType(event: FieldEvent): Promise<void> {
     this.clear()
@@ -81,6 +88,11 @@ export default class BookingService {
     this.date = day
     this.forgetDay()
     await this.loadDay()
+  }
+
+  private async showFirstDay(): Promise<void> {
+    const today = await this.visitClient.today() as Today
+    this.firstDay = today.date
   }
 
   private clear(): void {

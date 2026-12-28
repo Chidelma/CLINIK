@@ -1,6 +1,7 @@
 import type { BookingRequest } from '/models/BookingRequest.ts'
 import type { DayVisits } from '/models/DayVisits.ts'
 import type { FreeTimes } from '/models/FreeTimes.ts'
+import type { Today } from '/models/Today.ts'
 import type { Visit } from '/models/Visit.ts'
 
 @RequestRoute("")
@@ -8,6 +9,11 @@ import type { Visit } from '/models/Visit.ts'
 export default class VisitController {
   @Needs
   visitService!: VisitService
+
+  @GetRoute("/today")
+  getToday(): Today {
+    return this.visitService.today()
+  }
 
   @GetRoute("/visits")
   getVisits(@FromQuery date: string): Promise<DayVisits> {

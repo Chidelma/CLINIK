@@ -62,3 +62,11 @@ test('the visit type, the name and the month controls are at least 44 px high', 
   expect(heights).toHaveLength(5)
   expect(Math.min(...heights)).toBeGreaterThanOrEqual(44)
 })
+
+test('the calendar does not offer a past day', async ({ page }) => {
+  await page.goto('/')
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date())
+  const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86400000).toISOString().slice(0, 10)
+  await expect(page.locator(`w-date-picker [data-date="${yesterday}"]`).first()).toBeDisabled()
+  await expect(page.locator(`w-date-picker [data-date="${today}"]`).first()).toBeEnabled()
+})

@@ -109,6 +109,12 @@ export default class BookingServiceTest {
     Assert.equals(['Not booked', 'This time is already taken.'], [booking.problemTitle, booking.problem])
   }
 
+  async testAsksTheClinicForTheFirstDayThatCanBeBooked(): Promise<void> {
+    const booking = this.booking()
+    await booking.loadFirstDay()
+    Assert.equals('2030-01-01', booking.firstDay)
+  }
+
   private refuseNextBooking(): void {
     this.visitClient.freeTimes = async (type: string, date: string) => ({ type, date, minutes: 60, times: ['11:00'], timezone: 'America/Toronto' })
     this.visitClient.book = async () => {
@@ -157,6 +163,7 @@ export default class BookingServiceTest {
 
   private booking(): BookingService {
     this.visitClient = {
+      today: async () => ({ date: '2030-01-01' }),
       freeTimes: async (type: string, date: string) => ({ type, date, times: ['10:00'], timezone: 'America/Toronto' }),
       visits: async (date: string) => ({ date, visits: [{ type: 'standard', start: '10:00', end: '11:00' }] }),
       book: async () => ({ date: '2030-01-02', start: '10:00', end: '11:00', patient: 'Alex' }),

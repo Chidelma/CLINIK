@@ -41,6 +41,11 @@ export default class VisitServiceTest {
     )
   }
 
+  async testRefusesTheFreeTimesOfAPastDay(): Promise<void> {
+    const error = await this.visits().freeTimes('standard', '2000-01-02').catch((failure: Error) => failure)
+    Assert.equals('This day is past. Choose today or a later day.', (error as Error).message)
+  }
+
   private async noticeInRefusal(notice: number): Promise<string> {
     const late = { ...this.request('10:00', 'standard'), date: '2000-01-02' }
     const error = await this.visits(notice).book(late).catch((failure: Error) => failure)
