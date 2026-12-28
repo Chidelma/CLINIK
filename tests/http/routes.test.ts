@@ -17,7 +17,7 @@ const booking = (date: string, start: string, type = 'standard') => ({ type, dat
 
 beforeAll(async () => {
   app = await RunningApp.start(18474)
-}, 60000)
+}, RunningApp.START_LIMIT_MILLISECONDS)
 
 afterAll(async () => {
   await app?.stop()
