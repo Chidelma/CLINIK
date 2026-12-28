@@ -134,7 +134,17 @@ export default class BookingService {
   }
 
   private async loadTimes(): Promise<void> {
-    this.showTimes(await this.visitClient.freeTimes(this.type, this.date) as FreeTimes)
+    const { date, type } = this
+    const free = await this.visitClient.freeTimes(type, date).catch((error: unknown) => this.forgetFailedDay(date, type, error))
+    this.showTimes(free as FreeTimes)
+  }
+
+  private forgetFailedDay(date: string, type: string, error: unknown): never {
+    if (this.isChosen(date, type)) {
+      this.date = ''
+      this.forgetDay()
+    }
+    throw error
   }
 
   private showTimes(free: FreeTimes): void {

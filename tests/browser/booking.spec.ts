@@ -119,3 +119,17 @@ test('offers no day until the clinic has named today', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
+
+test('leaves a day unmarked when its times cannot be loaded, and loads it on the next press', async ({ page }) => {
+  await page.goto('/')
+  await page.route('**/free-times**', (route) => route.abort())
+  await page.getByRole('button', { name: 'Next month', exact: true }).click()
+  const day = page.locator(`w-date-picker [data-date="${inNextMonth(19)}"]`)
+  await day.click()
+  await expect(page.getByRole('alert')).toContainText('The clinic could not be reached.')
+  await expect(day).toHaveAttribute('aria-selected', 'false')
+  await page.unroute('**/free-times**')
+  await day.click()
+  await expect(day).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('status').filter({ hasText: 'free time' })).toHaveText('15 free times.')
+})

@@ -159,6 +159,23 @@ export default class BookingServiceTest {
     Assert.equals([true, false, '2030-01-01', ''], [failed, booking.firstDayFailed, booking.firstDay, booking.problem])
   }
 
+  async testLeavesNoDayChosenWhenItsTimesCannotBeLoaded(): Promise<void> {
+    const booking = this.booking()
+    this.failFreeTimes()
+    await booking.chooseDay({ detail: { value: '2030-01-02' } })
+    Assert.equals(['', 'Choose a day to see the free times.'], [booking.date, booking.timesNote])
+  }
+
+  async testKeepsTheLaterDayWhenAnEarlierDayFailsSlowly(): Promise<void> {
+    const booking = this.booking()
+    const failEarlierDay = this.slowFailingFreeTimes('2030-01-02')
+    const earlier = booking.chooseDay({ detail: { value: '2030-01-02' } })
+    await booking.chooseDay({ detail: { value: '2030-01-03' } })
+    failEarlierDay()
+    await earlier
+    Assert.equals(['2030-01-03', ['12:00']], [booking.date, booking.times])
+  }
+
   private refuseNextBooking(): void {
     this.visitClient.freeTimes = async (type: string, date: string) => ({ type, date, minutes: 60, times: ['11:00'], timezone: 'America/Toronto' })
     this.visitClient.book = async () => {
@@ -174,6 +191,15 @@ export default class BookingServiceTest {
     this.visitClient.freeTimes = async () => {
       throw new Error('Failed to fetch')
     }
+  }
+
+  private slowFailingFreeTimes(slowDay: string): () => void {
+    const gate = Promise.withResolvers<void>()
+    this.visitClient.freeTimes = async (type: string, date: string) => {
+      await (date === slowDay ? gate.promise : undefined)
+      return { type, date, minutes: 60, times: ['12:00'], timezone: 'America/Toronto' }
+    }
+    return () => gate.reject(new Error('Failed to fetch'))
   }
 
   private slowFreeTimes(slowDay: string): () => void {
