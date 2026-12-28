@@ -17,6 +17,7 @@ export default class BookingService {
   private static readonly VISITS_NOT_LOADED = 'Choose a day to see its visits.'
   private static readonly NOT_BOOKED = 'Not booked'
   private static readonly NOT_LOADED = 'Not loaded'
+  private static readonly UNREACHABLE = 'The clinic could not be reached. Check your connection and try again.'
 
   @Needs
   readonly visitClient!: VisitClient
@@ -181,9 +182,14 @@ export default class BookingService {
     try {
       await action()
     } catch (error) {
-      const { message } = { message: (error as Error).message, ...Behaviors.errorBody<Problem>(error) }
       this.problemTitle = title
-      this.problem = message
+      this.problem = this.explanationOf(error as Error)
     }
+  }
+
+  private explanationOf(error: Error): string {
+    const said = error instanceof TypeError ? BookingService.UNREACHABLE : error.message
+    const { message } = { message: said, ...Behaviors.errorBody<Problem>(error) }
+    return message
   }
 }

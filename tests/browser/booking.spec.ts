@@ -70,3 +70,15 @@ test('the calendar does not offer a past day', async ({ page }) => {
   await expect(page.locator(`w-date-picker [data-date="${yesterday}"]`).first()).toBeDisabled()
   await expect(page.locator(`w-date-picker [data-date="${today}"]`).first()).toBeEnabled()
 })
+
+test('says in plain words that the clinic cannot be reached', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.route('**/free-times**', (route) => route.abort())
+  await page.locator(`w-date-picker [data-date="${ClinicDay.ahead(4)}"]`).click()
+  await expect(page.getByRole('alert')).toContainText('The clinic could not be reached. Check your connection and try again.')
+  await nothingPastTheEdge(page)
+  await page.screenshot({ path: 'dist/screenshots/unreachable-mobile.png', fullPage: true, animations: 'disabled' })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.screenshot({ path: 'dist/screenshots/unreachable-desktop.png', fullPage: true, animations: 'disabled' })
+})

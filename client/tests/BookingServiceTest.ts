@@ -115,6 +115,15 @@ export default class BookingServiceTest {
     Assert.equals('2030-01-01', booking.firstDay)
   }
 
+  async testSaysWhatToDoWhenTheClinicCannotBeReached(): Promise<void> {
+    const booking = this.booking()
+    this.visitClient.freeTimes = async () => {
+      throw new TypeError('Failed to fetch')
+    }
+    await booking.chooseDay({ detail: { value: '2030-01-02' } })
+    Assert.equals('The clinic could not be reached. Check your connection and try again.', booking.problem)
+  }
+
   private refuseNextBooking(): void {
     this.visitClient.freeTimes = async (type: string, date: string) => ({ type, date, minutes: 60, times: ['11:00'], timezone: 'America/Toronto' })
     this.visitClient.book = async () => {
