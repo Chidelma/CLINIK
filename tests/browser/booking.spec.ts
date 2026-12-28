@@ -1,6 +1,13 @@
 import { expect, type Page, test } from '@playwright/test'
 import ClinicDay from '../support/ClinicDay'
 
+const inNextMonth = (number: number) => {
+  const day = new Date()
+  day.setUTCDate(1)
+  day.setUTCMonth(day.getUTCMonth() + 1, number)
+  return day.toISOString().slice(0, 10)
+}
+
 const nothingPastTheEdge = async (page: Page) =>
   expect(await page.evaluate(() => {
     const width = document.documentElement.clientWidth
@@ -66,16 +73,18 @@ test('the visit type, the name and the month controls are at least 44 px high', 
 test('the calendar does not offer a past day', async ({ page }) => {
   await page.goto('/')
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date())
-  const yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 86400000).toISOString().slice(0, 10)
-  await expect(page.locator(`w-date-picker [data-date="${yesterday}"]`).first()).toBeDisabled()
-  await expect(page.locator(`w-date-picker [data-date="${today}"]`).first()).toBeEnabled()
+  await expect(page.locator(`w-date-picker [data-date="${today}"]`)).toBeEnabled()
+  const lastMonthEnd = new Date(Date.parse(`${today.slice(0, 8)}01T00:00:00Z`) - 86400000).toISOString().slice(0, 10)
+  await page.getByRole('button', { name: 'Previous month', exact: true }).click()
+  await expect(page.locator(`w-date-picker [data-date="${lastMonthEnd}"]`)).toBeDisabled()
 })
 
 test('says in plain words that the clinic cannot be reached', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await page.route('**/free-times**', (route) => route.abort())
-  await page.locator(`w-date-picker [data-date="${ClinicDay.ahead(4)}"]`).click()
+  await page.getByRole('button', { name: 'Next month', exact: true }).click()
+  await page.locator(`w-date-picker [data-date="${inNextMonth(16)}"]`).click()
   await expect(page.getByRole('alert')).toContainText('The clinic could not be reached. Check your connection and try again.')
   await nothingPastTheEdge(page)
   await page.screenshot({ path: 'dist/screenshots/unreachable-mobile.png', fullPage: true, animations: 'disabled' })
@@ -85,7 +94,8 @@ test('says in plain words that the clinic cannot be reached', async ({ page }) =
 
 test('a screen reader hears the number of free times, not the whole list', async ({ page }) => {
   await page.goto('/')
-  await page.locator(`w-date-picker [data-date="${ClinicDay.ahead(8)}"]`).click()
+  await page.getByRole('button', { name: 'Next month', exact: true }).click()
+  await page.locator(`w-date-picker [data-date="${inNextMonth(17)}"]`).click()
   await expect(page.getByRole('status').filter({ hasText: 'free time' })).toHaveText('15 free times.')
   expect(await page.locator('.times__grid').evaluate((grid) => grid.closest('[aria-live], [role="status"]'))).toBeNull()
 })

@@ -191,7 +191,7 @@ export default class BookingService {
     } catch (error) {
       this.problemTitle = title
       const { name, message: raw } = error as Error
-      const said: Record<string, string> = { [name]: raw, TypeError: BookingService.UNREACHABLE }
+      const said: Record<string, string> = { [name]: raw, TypeError: BookingService.UNREACHABLE, BehaviorError: BookingService.UNREACHABLE }
       const { message } = { message: said[name], ...Behaviors.errorBody<Problem>(error) }
       this.problem = message
     }

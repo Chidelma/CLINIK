@@ -118,7 +118,7 @@ export default class BookingServiceTest {
   async testSaysWhatToDoWhenTheClinicCannotBeReached(): Promise<void> {
     const booking = this.booking()
     this.visitClient.freeTimes = async () => {
-      throw new TypeError('Failed to fetch')
+      throw Object.assign(new Error('Behavior adapter operation failed.'), { name: 'BehaviorError' })
     }
     await booking.chooseDay({ detail: { value: '2030-01-02' } })
     Assert.equals('The clinic could not be reached. Check your connection and try again.', booking.problem)
