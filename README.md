@@ -53,13 +53,13 @@ curl -H 'content-type: application/json' -d '{"type":"standard","date":"2030-01-
 
 | Route | Answer |
 | --- | --- |
-| `GET /visits?date=2030-01-02` | the booked visits of the day, with the patient names, and the time zone |
+| `GET /visits?date=2030-01-02` | the taken times of the day with the visit type, without names, and the time zone |
 | `GET /free-times?type=standard&date=2030-01-02` | the free start times for this type |
 | `POST /visits` | `201` and the booked visit |
 
 The type is `initial-consultation`, `standard` or `check-in`. A booking that breaks a rule gets `422`. A time that is taken gets `409`. A body with a wrong shape gets `400`, and a body that is too large gets `413`.
 
-There is no sign-in, so anyone who can reach the server can read the patient names. Do not use it for real patient data.
+There is no sign-in, so no route lists the patient names. Do not use it for real patient data.
 
 ## Test
 

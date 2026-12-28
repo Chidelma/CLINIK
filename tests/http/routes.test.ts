@@ -76,12 +76,14 @@ describe('book', () => {
 })
 
 describe('visits of a day', () => {
-  test('lists the visits with names and names the time zone', async () => {
+  test('lists the taken times with no name or other personal field', async () => {
     const date = ClinicDay.ahead(5)
-    await post(booking(date, '14:00'))
+    await post({ ...booking(date, '14:00'), patient: 'Zelda Quill' })
     const answer = await get(`/visits?date=${date}`)
     expect(answer.status).toBe(200)
-    expect(await answer.json()).toEqual({ date, timezone: 'America/Toronto', visits: [{ type: 'standard', start: '14:00', end: '15:00', patient: 'Alex' }] })
+    const text = await answer.text()
+    expect(text).not.toContain('Zelda')
+    expect(JSON.parse(text)).toStrictEqual({ date, timezone: 'America/Toronto', visits: [{ type: 'standard', start: '14:00', end: '15:00' }] })
   })
 
   test.each(['', '?date=tomorrow', '?date=2030-13-01'])('refuses the query "%s"', async (query) => {

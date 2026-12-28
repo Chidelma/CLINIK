@@ -1,12 +1,11 @@
 import type { BookingRequest } from '/models/BookingRequest.ts'
 import type { DayVisits } from '/models/DayVisits.ts'
 import type { FreeTimes } from '/models/FreeTimes.ts'
-import type { ListedVisit } from '/models/ListedVisit.ts'
-import type { NamedSpan } from '/models/NamedSpan.ts'
 import type { StoredVisit } from '/models/StoredVisit.ts'
 import type { Today } from '/models/Today.ts'
 import type { Visit } from '/models/Visit.ts'
 import type { VisitSpan } from '/models/VisitSpan.ts'
+import type { VisitTime } from '/models/VisitTime.ts'
 
 @Service
 export default class VisitService {
@@ -33,7 +32,7 @@ export default class VisitService {
 
   async visitsOfDay(date: string): Promise<DayVisits> {
     const spans = await this.visitStoreService.ofDay(this.requestCheckService.date(date))
-    return { date, timezone: this.zone(), visits: spans.map((span) => this.listedVisit(span)) }
+    return { date, timezone: this.zone(), visits: spans.map((span) => this.visitTime(span)) }
   }
 
   async freeTimes(type: string, date: string): Promise<FreeTimes> {
@@ -102,11 +101,7 @@ export default class VisitService {
     return { id, type, date, start, end, patient }
   }
 
-  private listedVisit(span: NamedSpan): ListedVisit {
-    return { ...this.visitTime(span), patient: span.patient }
-  }
-
-  private visitTime(span: VisitSpan): { type: string, start: string, end: string } {
+  private visitTime(span: VisitSpan): VisitTime {
     const { type, start, finish } = span
     return { type, start: this.clinicTimeService.clockOf(start), end: this.clinicTimeService.clockOf(finish) }
   }
