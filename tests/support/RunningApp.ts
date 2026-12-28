@@ -4,7 +4,6 @@ import type { Subprocess } from 'bun'
 import YckrCommand from '../../scripts/YckrCommand'
 
 export default class RunningApp {
-  static readonly START_LIMIT_MILLISECONDS = 240000
   private static readonly ROOT = join(import.meta.dir, '../..')
   private readonly processes: Subprocess[] = []
 

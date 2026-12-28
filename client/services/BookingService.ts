@@ -15,6 +15,7 @@ export default class BookingService {
 
   private static readonly TIMES_NOT_LOADED = 'Choose a day to see the free times.'
   private static readonly VISITS_NOT_LOADED = 'Choose a day to see its visits.'
+  private static readonly FREE_TIMES: Record<string, string> = { one: 'free time', other: 'free times' }
   private static readonly NOT_BOOKED = 'Not booked'
   private static readonly NOT_LOADED = 'Not loaded'
   private static readonly UNREACHABLE = 'The clinic could not be reached. Check your connection and try again.'
@@ -32,7 +33,7 @@ export default class BookingService {
   visits: VisitTime[] = []
   timesNote = BookingService.TIMES_NOT_LOADED
   visitsNote = BookingService.VISITS_NOT_LOADED
-  timesStatus = BookingService.TIMES_NOT_LOADED
+  timesStatus = ''
   problemTitle = ''
   problem = ''
   confirmation = ''
@@ -118,7 +119,6 @@ export default class BookingService {
     this.times = []
     this.visits = []
     this.timesNote = BookingService.TIMES_NOT_LOADED
-    this.timesStatus = BookingService.TIMES_NOT_LOADED
     this.visitsNote = BookingService.VISITS_NOT_LOADED
   }
 
@@ -136,8 +136,7 @@ export default class BookingService {
   }
 
   private countOf(count: number): string {
-    const counted = count === 1 ? '1 free time.' : `${count} free times.`
-    return count === 0 ? this.timesNote : counted
+    return `${count} ${BookingService.FREE_TIMES[new Intl.PluralRules('en').select(count)]}.`
   }
 
   private async loadVisits(): Promise<void> {
@@ -191,13 +190,10 @@ export default class BookingService {
       await action()
     } catch (error) {
       this.problemTitle = title
-      this.problem = this.explanationOf(error as Error)
+      const { name, message: raw } = error as Error
+      const said: Record<string, string> = { [name]: raw, TypeError: BookingService.UNREACHABLE }
+      const { message } = { message: said[name], ...Behaviors.errorBody<Problem>(error) }
+      this.problem = message
     }
-  }
-
-  private explanationOf(error: Error): string {
-    const said = error instanceof TypeError ? BookingService.UNREACHABLE : error.message
-    const { message } = { message: said, ...Behaviors.errorBody<Problem>(error) }
-    return message
   }
 }

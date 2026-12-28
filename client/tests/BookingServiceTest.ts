@@ -134,7 +134,7 @@ export default class BookingServiceTest {
     const two = booking.timesStatus
     this.visitClient.freeTimes = async (type: string, date: string) => ({ type, date, minutes: 60, times: [], timezone: 'America/Toronto' })
     await booking.chooseDay({ detail: { value: '2030-01-04' } })
-    Assert.equals(['1 free time.', '2 free times.', 'There is no free time on this day.'], [one, two, booking.timesStatus])
+    Assert.equals(['1 free time.', '2 free times.', 'There is no free time on this day.'], [one, two, booking.timesNote])
   }
 
   private refuseNextBooking(): void {

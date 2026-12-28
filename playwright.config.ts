@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test'
-import RunningApp from './tests/support/RunningApp'
+import StartLimit from './tests/support/StartLimit'
 
 export default defineConfig({
   testDir: 'tests/browser',
@@ -9,7 +9,7 @@ export default defineConfig({
   webServer: {
     command: 'bun tests/support/serve.ts',
     url: 'http://127.0.0.1:18476',
-    timeout: RunningApp.START_LIMIT_MILLISECONDS,
+    timeout: StartLimit.MILLISECONDS,
     gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
   },
 })

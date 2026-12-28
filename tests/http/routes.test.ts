@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import ClinicDay from '../support/ClinicDay'
 import RunningApp from '../support/RunningApp'
+import StartLimit from '../support/StartLimit'
 
 let app: RunningApp
 
@@ -17,7 +18,7 @@ const booking = (date: string, start: string, type = 'standard') => ({ type, dat
 
 beforeAll(async () => {
   app = await RunningApp.start(18474)
-}, RunningApp.START_LIMIT_MILLISECONDS)
+}, StartLimit.MILLISECONDS)
 
 afterAll(async () => {
   await app?.stop()
