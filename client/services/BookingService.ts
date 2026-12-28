@@ -29,6 +29,7 @@ export default class BookingService {
   type = 'standard'
   date = ''
   firstDay = ''
+  firstDayFailed = false
   start = ''
   patient = ''
   timezone = ''
@@ -44,6 +45,7 @@ export default class BookingService {
 
   @OnStart
   async loadFirstDay(): Promise<void> {
+    this.clear()
     await this.report(BookingService.NOT_LOADED, async () => this.showFirstDay())
   }
 
@@ -97,8 +99,14 @@ export default class BookingService {
   }
 
   private async showFirstDay(): Promise<void> {
-    const today = await this.visitClient.today() as Today
-    this.firstDay = today.date
+    try {
+      const today = await this.visitClient.today() as Today
+      this.firstDay = today.date
+      this.firstDayFailed = false
+    } catch (error) {
+      this.firstDayFailed = true
+      throw error
+    }
   }
 
   private clear(): void {

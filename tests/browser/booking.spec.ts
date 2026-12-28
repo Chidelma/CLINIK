@@ -107,3 +107,15 @@ test('says that the clinic had a problem when the server fails', async ({ page }
   await page.locator(`w-date-picker [data-date="${inNextMonth(18)}"]`).click()
   await expect(page.getByRole('alert')).toContainText('The clinic had a problem. Try again in a few minutes.')
 })
+
+test('offers no day until the clinic has named today', async ({ page }) => {
+  await page.route('**/today', (route) => route.abort())
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+  await expect(page.locator('w-date-picker')).toHaveCount(0)
+  await page.unroute('**/today')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.locator(`w-date-picker [data-date="${inNextMonth(1)}"]`)).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
