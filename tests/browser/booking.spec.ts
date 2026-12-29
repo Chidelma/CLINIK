@@ -261,6 +261,7 @@ test('stops waiting when a booking does not answer, and sends it again on Try ag
   await page.route('**/visits', silent)
   await page.getByRole('button', { name: 'Book visit' }).click()
   await offersToTryAgain(page)
+  await expect(page.getByRole('alert')).toContainText('Not loaded')
   await page.screenshot({ path: 'dist/screenshots/booking-too-slow-mobile.png', fullPage: true, animations: 'disabled' })
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.screenshot({ path: 'dist/screenshots/booking-too-slow-desktop.png', fullPage: true, animations: 'disabled' })

@@ -43,6 +43,14 @@
   <logic :if="booking.problem">
     <w-alert type="error" variant="tonal" :title="booking.problemTitle" :text="booking.problem"></w-alert>
   </logic>
+  <logic :if="booking.unanswered">
+    <w-btn variant="outlined" block size="lg" on:click="booking.book()">Try again</w-btn>
+  </logic>
+  <logic else>
+    <logic :if="booking.lostDay">
+      <w-btn variant="outlined" block size="lg" on:click="booking.loadLostDay()">Try again</w-btn>
+    </logic>
+  </logic>
   <logic :if="booking.confirmation">
     <w-alert type="success" variant="tonal" title="Booked" :text="booking.confirmation"></w-alert>
   </logic>
