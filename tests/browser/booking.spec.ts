@@ -177,14 +177,12 @@ test('leaves a day unmarked when its times cannot be loaded, and loads it on the
 
 test('stops waiting when the clinic does not answer, and offers to try again', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.clock.install()
   await page.route('**/today', () => new Promise<void>(() => {}))
   await page.goto('/')
   const waiting = page.getByRole('status').filter({ hasText: 'Loading the calendar' })
   const again = page.getByRole('button', { name: 'Try again' })
   await expect(waiting).toBeVisible()
-  await page.clock.fastForward(10_000)
-  await expect(again).toBeVisible()
+  await expect(again).toBeVisible({ timeout: 10_000 })
   await expect(waiting).toHaveCount(0)
   await expect(page.getByRole('alert')).toContainText('The clinic could not be reached. Check your connection and try again.')
   await nothingPastTheEdge(page)

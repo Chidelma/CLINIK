@@ -22,7 +22,7 @@ export default class BookingService {
 
   private static readonly SERVER_FAULT = 'The clinic had a problem. Try again in a few minutes.'
   private static readonly FIRST_SERVER_STATUS = 500
-  private static readonly TODAY_LIMIT_MILLISECONDS = 10000
+  private static readonly TODAY_LIMIT_MILLISECONDS = 8000
 
   @Needs
   readonly visitClient!: VisitClient
