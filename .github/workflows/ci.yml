@@ -72,3 +72,8 @@ jobs:
           echo "KYCKR_PATH=$HOME/framework-tools/kyckr" >> "$GITHUB_ENV"
 
       - run: bun run test
+
+      - name: Install the browser for the browser test
+        run: bunx playwright install --with-deps chromium
+
+      - run: bun run test:browser
