@@ -81,6 +81,26 @@ test('the calendar does not offer a past day', async ({ page }) => {
   await expect(page.locator(`w-date-picker [data-date="${lastMonthEnd}"]`)).toBeDisabled()
 })
 
+test('lets no past day be chosen before the clinic has named today', async ({ page }) => {
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => { answer = resolve })
+  await page.route('**/today', async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.goto('/')
+  const waiting = page.getByRole('status').filter({ hasText: 'Loading the calendar' })
+  const days = page.locator('w-date-picker [data-date]')
+  await expect(waiting.or(days.first())).toBeVisible()
+  await expect(page.locator('w-date-picker [data-date]:enabled')).toHaveCount(0)
+  await expect(waiting).toBeVisible()
+  await nothingPastTheEdge(page)
+  answer()
+  await expect(page.locator('w-date-picker')).toHaveAttribute('min', clinicToday())
+  await expect(page.locator(`w-date-picker [data-date="${clinicToday()}"]`)).toBeEnabled()
+  await expect(waiting).toHaveCount(0)
+})
+
 test('says in plain words that the clinic cannot be reached', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')

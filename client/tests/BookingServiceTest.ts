@@ -176,6 +176,36 @@ export default class BookingServiceTest {
     Assert.equals(['2030-01-03', ['12:00']], [booking.date, booking.times])
   }
 
+  async testShowsTheWaitAgainWhileItTriesAgain(): Promise<void> {
+    const booking = this.booking()
+    this.failToday()
+    await booking.loadFirstDay()
+    const answer = Promise.withResolvers<{ date: string }>()
+    this.visitClient.today = async () => answer.promise
+    const retry = booking.loadFirstDay()
+    await this.pendingCalls()
+    const failedWhileWaiting = booking.firstDayFailed
+    answer.resolve({ date: '2030-01-01' })
+    await retry
+    Assert.equals([false, '2030-01-01'], [failedWhileWaiting, booking.firstDay])
+  }
+
+  async testLeavesNoDayChosenWhenTheReloadAfterTheBookingFails(): Promise<void> {
+    const booking = this.booking()
+    await booking.chooseDay({ detail: { value: '2030-01-02' } })
+    booking.chooseTime({ target: { value: '10:00' } })
+    booking.enterName({ target: { value: 'Alex' } })
+    this.failFreeTimes()
+    await booking.book()
+    Assert.equals(['', [], [], '2030-01-02 from 10:00 to 11:00, for Alex.'], [booking.date, booking.times, booking.visits, booking.confirmation])
+  }
+
+  private failToday(): void {
+    this.visitClient.today = async () => {
+      throw new Error('Failed to fetch')
+    }
+  }
+
   private refuseNextBooking(): void {
     this.visitClient.freeTimes = async (type: string, date: string) => ({ type, date, minutes: 60, times: ['11:00'], timezone: 'America/Toronto' })
     this.visitClient.book = async () => {
