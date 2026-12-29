@@ -25,6 +25,10 @@ export default class BookingService {
   private static readonly FIRST_SERVER_STATUS = 500
   private static readonly ACTION_LIMIT_MILLISECONDS = 8000
   private static readonly NO_ANSWER = 'NoAnswer'
+  private static readonly UNCONFIRMED = 'Unconfirmed'
+  private static readonly NOT_CONFIRMED = 'Not confirmed'
+  private static readonly MAY_BE_BOOKED = 'The clinic did not answer in time. Your visit may already be booked.'
+  private static readonly TAKEN_STATUS = 409
 
   @Needs
   readonly visitClient!: VisitClient
@@ -47,6 +51,7 @@ export default class BookingService {
   lostDay = ''
   unanswered = false
   private sending?: Promise<void>
+  private doubtedVisit = ''
 
   @OnStart
   async loadFirstDay(): Promise<void> {
@@ -220,20 +225,41 @@ export default class BookingService {
     try {
       return await this.inTime(this.visitClient.book(request), end) as Visit
     } catch (error) {
-      await this.settleRefusal(request, end, error as Error)
+      await this.settleRefusal(request, end, error as BehaviorError)
       throw error
     }
   }
 
-  private async settleRefusal(request: BookingRequest, end: number, { name }: Error): Promise<void> {
+  private async settleRefusal(request: BookingRequest, end: number, refusal: BehaviorError): Promise<void> {
     const settlements: Record<string, () => Promise<void>> = {
-      [name]: async () => this.reload(end), [BookingService.NO_ANSWER]: async () => this.offerBooking(request),
+      [refusal.name]: async () => this.reloadRefused(request, end, refusal), [BookingService.NO_ANSWER]: async () => this.offerBooking(request),
     }
-    await settlements[name]()
+    await settlements[refusal.name]()
   }
 
-  private offerBooking(request: BookingRequest): void {
+  private offerBooking(request: BookingRequest): never {
     this.unanswered = this.isStillChosen(request)
+    this.doubtedVisit = this.takenVisit(request, BookingService.TAKEN_STATUS)
+    throw this.unconfirmed(BookingService.MAY_BE_BOOKED)
+  }
+
+  private async reloadRefused(request: BookingRequest, end: number, refusal: BehaviorError): Promise<void> {
+    await this.reload(end)
+    this.explainTaken(request, refusal)
+  }
+
+  private explainTaken(request: BookingRequest, refusal: BehaviorError): void {
+    if (this.takenVisit(request, Number(refusal.status)) === this.doubtedVisit) {
+      throw this.unconfirmed(`${this.textOf(refusal)} ${BookingService.MAY_BE_BOOKED}`)
+    }
+  }
+
+  private takenVisit({ date, start }: BookingRequest, status: number): string {
+    return [date, start, status].join()
+  }
+
+  private unconfirmed(message: string): Error {
+    return Object.assign(new Error(message), { name: BookingService.UNCONFIRMED })
   }
 
   private isStillChosen({ type, date, start }: BookingRequest): boolean {
@@ -264,7 +290,7 @@ export default class BookingService {
   }
 
   private titleOf(title: string, { name }: BehaviorError): string {
-    const titles: Record<string, string> = { [name]: title, [BookingService.NO_ANSWER]: BookingService.NOT_LOADED }
+    const titles: Record<string, string> = { [name]: title, [BookingService.UNCONFIRMED]: BookingService.NOT_CONFIRMED }
     return titles[name]
   }
 
