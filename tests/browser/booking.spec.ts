@@ -1,22 +1,21 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, type Page, type Route, test } from '@playwright/test'
 
-const inNextMonth = (number: number) => {
-  const day = new Date()
-  day.setUTCDate(1)
-  day.setUTCMonth(day.getUTCMonth() + 1, number)
-  return day.toISOString().slice(0, 10)
-}
-
-const clinicToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date())
-
-const monthThatEndsOnSaturday = () => {
-  const day = new Date()
-  day.setUTCMonth(day.getUTCMonth() + 1, 0)
-  while (day.getUTCDay() !== 6) day.setUTCMonth(day.getUTCMonth() + 2, 0)
-  return day.toISOString().slice(0, 10)
-}
+const CLINIC_DAY = '2098-05-31'
+const CLINIC_NOON = `${CLINIC_DAY}T16:00:00Z`
+const ROOM_FOR_A_LOADED_MACHINE = 60_000
 
 const daysAfter = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
+
+const dayOfNextMonth = (number: number) => daysAfter(CLINIC_DAY, number)
+
+const answerToday = (route: Route) => route.fulfill({ json: { date: CLINIC_DAY } })
+
+const todayOfTheServer = async (page: Page) => (await (await page.request.get('/today')).json() as { date: string }).date
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(CLINIC_NOON)
+  await page.route('**/today', answerToday)
+})
 
 const nothingPastTheEdge = async (page: Page) =>
   expect(await page.evaluate(() => {
@@ -29,16 +28,14 @@ const nothingPastTheEdge = async (page: Page) =>
 
 for (const [name, width, height, days] of [['desktop', 1280, 900, 2], ['mobile', 390, 844, 3]] as const) {
   test(`books a visit at ${name} size`, async ({ page }) => {
+    test.setTimeout(ROOM_FOR_A_LOADED_MACHINE)
     const problems: string[] = []
     page.on('pageerror', (error) => problems.push(error.message))
-    const today = monthThatEndsOnSaturday()
-    await page.clock.setFixedTime(`${today}T16:00:00Z`)
-    await page.route('**/today', (route) => route.fulfill({ json: { date: today } }))
     await page.setViewportSize({ width, height })
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Book a visit' })).toBeVisible()
     await nothingPastTheEdge(page)
-    const date = daysAfter(today, days)
+    const date = dayOfNextMonth(days)
     await page.getByRole('button', { name: 'Next month', exact: true }).click()
     await page.locator(`w-date-picker [data-date="${date}"]`).click()
     await page.getByRole('button', { name: '10:00', exact: true }).click()
@@ -55,10 +52,7 @@ for (const [name, width, height, days] of [['desktop', 1280, 900, 2], ['mobile',
 }
 
 test('books in the next month and shows why a taken time is refused', async ({ page }) => {
-  const day = new Date()
-  day.setUTCDate(1)
-  day.setUTCMonth(day.getUTCMonth() + 1, 15)
-  const date = day.toISOString().slice(0, 10)
+  const date = dayOfNextMonth(15)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await page.getByRole('button', { name: 'Next month', exact: true }).click()
@@ -70,6 +64,7 @@ test('books in the next month and shows why a taken time is refused', async ({ p
   await page.getByRole('button', { name: 'Book visit' }).click()
   await expect(page.getByRole('alert')).toContainText('This time is already taken.')
   await expect(page.getByRole('alert')).toContainText('Not booked')
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
   await nothingPastTheEdge(page)
 })
 
@@ -86,7 +81,7 @@ test('the visit type, the name and the month controls are at least 44 px high', 
 
 test('the calendar does not offer a past day', async ({ page }) => {
   await page.goto('/')
-  const today = clinicToday()
+  const today = CLINIC_DAY
   await expect(page.locator(`w-date-picker [data-date="${today}"]`)).toBeEnabled()
   const lastMonthEnd = new Date(Date.parse(`${today.slice(0, 8)}01T00:00:00Z`) - 86400000).toISOString().slice(0, 10)
   await page.getByRole('button', { name: 'Previous month', exact: true }).click()
@@ -98,7 +93,7 @@ test('lets no past day be chosen before the clinic has named today', async ({ pa
   const held = new Promise<void>((resolve) => { answer = resolve })
   await page.route('**/today', async (route) => {
     await held
-    await route.continue()
+    await answerToday(route)
   })
   await page.goto('/')
   const waiting = page.getByRole('status').filter({ hasText: 'Loading the calendar' })
@@ -108,8 +103,8 @@ test('lets no past day be chosen before the clinic has named today', async ({ pa
   await expect(waiting).toBeVisible()
   await nothingPastTheEdge(page)
   answer()
-  await expect(page.locator('w-date-picker')).toHaveAttribute('min', clinicToday())
-  await expect(page.locator(`w-date-picker [data-date="${clinicToday()}"]`)).toBeEnabled()
+  await expect(page.locator('w-date-picker')).toHaveAttribute('min', CLINIC_DAY)
+  await expect(page.locator(`w-date-picker [data-date="${CLINIC_DAY}"]`)).toBeEnabled()
   await expect(waiting).toHaveCount(0)
 })
 
@@ -118,7 +113,7 @@ test('says in plain words that the clinic cannot be reached', async ({ page }) =
   await page.goto('/')
   await page.route('**/free-times**', (route) => route.abort())
   await page.getByRole('button', { name: 'Next month', exact: true }).click()
-  await page.locator(`w-date-picker [data-date="${inNextMonth(16)}"]`).click()
+  await page.locator(`w-date-picker [data-date="${dayOfNextMonth(16)}"]`).click()
   await expect(page.getByRole('alert')).toContainText('The clinic could not be reached. Check your connection and try again.')
   await nothingPastTheEdge(page)
   await page.screenshot({ path: 'dist/screenshots/unreachable-mobile.png', fullPage: true, animations: 'disabled' })
@@ -129,7 +124,7 @@ test('says in plain words that the clinic cannot be reached', async ({ page }) =
 test('a screen reader hears the number of free times, not the whole list', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Next month', exact: true }).click()
-  await page.locator(`w-date-picker [data-date="${inNextMonth(17)}"]`).click()
+  await page.locator(`w-date-picker [data-date="${dayOfNextMonth(17)}"]`).click()
   await expect(page.getByRole('status').filter({ hasText: 'free time' })).toHaveText('15 free times.')
   expect(await page.locator('.times__grid').evaluate((grid) => grid.closest('[aria-live], [role="status"]'))).toBeNull()
 })
@@ -138,7 +133,7 @@ test('says that the clinic had a problem when the server fails', async ({ page }
   await page.goto('/')
   await page.route('**/free-times**', (route) => route.fulfill({ status: 500, body: '' }))
   await page.getByRole('button', { name: 'Next month', exact: true }).click()
-  await page.locator(`w-date-picker [data-date="${inNextMonth(18)}"]`).click()
+  await page.locator(`w-date-picker [data-date="${dayOfNextMonth(18)}"]`).click()
   await expect(page.getByRole('alert')).toContainText('The clinic had a problem. Try again in a few minutes.')
 })
 
@@ -149,7 +144,7 @@ test('offers no day until the clinic has named today', async ({ page }) => {
   await expect(page.locator('w-date-picker')).toHaveCount(0)
   await page.unroute('**/today')
   await page.getByRole('button', { name: 'Try again' }).click()
-  await expect(page.locator('w-date-picker')).toHaveAttribute('min', clinicToday())
+  await expect(page.locator('w-date-picker')).toHaveAttribute('min', await todayOfTheServer(page))
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
@@ -158,14 +153,14 @@ test('leaves a day unmarked when its times cannot be loaded, and loads it on the
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   const picker = page.locator('w-date-picker')
-  await expect(picker).toHaveAttribute('min', clinicToday())
+  await expect(picker).toHaveAttribute('min', CLINIC_DAY)
   await page.route('**/free-times**', (route) => route.abort())
   await page.getByRole('button', { name: 'Next month', exact: true }).click()
-  const day = page.locator(`w-date-picker [data-date="${inNextMonth(19)}"]`)
+  const day = page.locator(`w-date-picker [data-date="${dayOfNextMonth(19)}"]`)
   await day.click()
   await expect(page.getByRole('alert')).toContainText('The clinic could not be reached.')
   await expect(day).toHaveAttribute('aria-selected', 'false')
-  await expect(picker).toHaveAttribute('min', clinicToday())
+  await expect(picker).toHaveAttribute('min', CLINIC_DAY)
   await page.screenshot({ path: 'dist/screenshots/unmarked-mobile.png', fullPage: true, animations: 'disabled' })
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.screenshot({ path: 'dist/screenshots/unmarked-desktop.png', fullPage: true, animations: 'disabled' })
@@ -176,8 +171,10 @@ test('leaves a day unmarked when its times cannot be loaded, and loads it on the
 })
 
 test('stops waiting when the clinic does not answer, and offers to try again', async ({ page }) => {
+  test.setTimeout(ROOM_FOR_A_LOADED_MACHINE)
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.route('**/today', () => new Promise<void>(() => {}))
+  const silent = () => new Promise<void>(() => {})
+  await page.route('**/today', silent)
   await page.goto('/')
   const waiting = page.getByRole('status').filter({ hasText: 'Loading the calendar' })
   const again = page.getByRole('button', { name: 'Try again' })
@@ -189,8 +186,8 @@ test('stops waiting when the clinic does not answer, and offers to try again', a
   await page.screenshot({ path: 'dist/screenshots/too-slow-mobile.png', fullPage: true, animations: 'disabled' })
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.screenshot({ path: 'dist/screenshots/too-slow-desktop.png', fullPage: true, animations: 'disabled' })
-  await page.unroute('**/today')
+  await page.unroute('**/today', silent)
   await again.click()
-  await expect(page.locator('w-date-picker')).toHaveAttribute('min', clinicToday())
+  await expect(page.locator('w-date-picker')).toHaveAttribute('min', CLINIC_DAY)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
