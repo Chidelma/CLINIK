@@ -191,3 +191,94 @@ test('stops waiting when the clinic does not answer, and offers to try again', a
   await expect(page.locator('w-date-picker')).toHaveAttribute('min', CLINIC_DAY)
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
+
+const silent = () => new Promise<void>(() => {})
+
+const VISITS_OF_A_DAY = /\/visits\?date=/
+
+const chooseInNextMonth = async (page: Page, date: string) => {
+  await page.getByRole('button', { name: 'Next month', exact: true }).click()
+  await page.locator(`w-date-picker [data-date="${date}"]`).click()
+}
+
+const fillTheForm = async (page: Page, date: string) => {
+  await chooseInNextMonth(page, date)
+  await page.getByRole('button', { name: '10:00', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Your name' }).pressSequentially('Sam')
+}
+
+const offersToTryAgain = async (page: Page) => {
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByRole('alert').filter({ hasText: 'could not be reached' })).toBeVisible()
+  await nothingPastTheEdge(page)
+}
+
+const freeTimeCount = (page: Page) => page.getByRole('status').filter({ hasText: 'free time' })
+
+test('stops waiting for a day that does not answer, and loads it on Try again', async ({ page }) => {
+  test.setTimeout(ROOM_FOR_A_LOADED_MACHINE)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.route('**/free-times**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 5000))
+    await route.continue()
+  })
+  await page.route(VISITS_OF_A_DAY, silent)
+  await chooseInNextMonth(page, dayOfNextMonth(20))
+  await offersToTryAgain(page)
+  await page.screenshot({ path: 'dist/screenshots/day-too-slow-mobile.png', fullPage: true, animations: 'disabled' })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.screenshot({ path: 'dist/screenshots/day-too-slow-desktop.png', fullPage: true, animations: 'disabled' })
+  await page.unroute('**/free-times**')
+  await page.unroute(VISITS_OF_A_DAY)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(freeTimeCount(page)).toHaveText('15 free times.')
+  await expect(page.locator(`w-date-picker [data-date="${dayOfNextMonth(20)}"]`)).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+})
+
+test('stops waiting when the type change does not answer, and offers to try again', async ({ page }) => {
+  test.setTimeout(ROOM_FOR_A_LOADED_MACHINE)
+  await page.goto('/')
+  await chooseInNextMonth(page, dayOfNextMonth(21))
+  await expect(freeTimeCount(page)).toHaveText('15 free times.')
+  await page.route('**/free-times**', silent)
+  await page.getByRole('combobox', { name: 'Visit type' }).click()
+  await page.getByRole('option', { name: 'Check-in, 30 minutes' }).click()
+  await offersToTryAgain(page)
+  await page.unroute('**/free-times**')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(freeTimeCount(page)).toHaveText('16 free times.')
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+})
+
+test('stops waiting when a booking does not answer, and sends it again on Try again', async ({ page }) => {
+  test.setTimeout(ROOM_FOR_A_LOADED_MACHINE)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await fillTheForm(page, dayOfNextMonth(22))
+  await page.route('**/visits', silent)
+  await page.getByRole('button', { name: 'Book visit' }).click()
+  await offersToTryAgain(page)
+  await page.screenshot({ path: 'dist/screenshots/booking-too-slow-mobile.png', fullPage: true, animations: 'disabled' })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.screenshot({ path: 'dist/screenshots/booking-too-slow-desktop.png', fullPage: true, animations: 'disabled' })
+  await page.unroute('**/visits')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('alert')).toContainText(`${dayOfNextMonth(22)} from 10:00 to 11:00, for Sam.`)
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+})
+
+test('says booked, and offers to load the day again, when the day does not load after a booking', async ({ page }) => {
+  test.setTimeout(ROOM_FOR_A_LOADED_MACHINE)
+  await page.goto('/')
+  await fillTheForm(page, dayOfNextMonth(23))
+  await page.route('**/free-times**', silent)
+  await page.getByRole('button', { name: 'Book visit' }).click()
+  await offersToTryAgain(page)
+  await expect(page.getByRole('alert').filter({ hasText: 'Booked' })).toContainText(`${dayOfNextMonth(23)} from 10:00 to 11:00, for Sam.`)
+  await page.unroute('**/free-times**')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(freeTimeCount(page)).toHaveText('12 free times.')
+})
