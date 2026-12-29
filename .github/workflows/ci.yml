@@ -26,9 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      YCKR_COMMIT: 198b05e81807a3a8719a39c956e9bd217f9ee483
-      KWYCKR_COMMIT: 04175f6c8cba269bbd48177a9070a5aa0c36e757
-      KYCKR_COMMIT: 61d26b3879334371e50cee337ed5ce104ccc016a
+      YCKR_COMMIT: ebbb54b22a561b65f9ada46335718f444fc6fbb2
+      KWYCKR_COMMIT: 516d2504328209c8a20a52de6b73265d82352ea9
+      KYCKR_COMMIT: 8ed05b8e6e6e4cb00c83828981ef9a73072ddea4
     steps:
       - uses: actions/checkout@v4
 
