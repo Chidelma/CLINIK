@@ -335,6 +335,7 @@ for (const [cause, day, answer, message] of [
     await offersToTryAgain(page, message)
     await expect(page.getByRole('alert')).toContainText('Not confirmed')
     await expect(page.getByRole('alert')).not.toContainText('Not booked')
+    await expect(page.getByRole('table', { name: 'Visits of the day' })).toContainText('Standard visit')
     await page.screenshot({ path: `dist/screenshots/unconfirmed-${day}-mobile.png`, fullPage: true, animations: 'disabled' })
     await page.unroute('**/visits')
     await page.getByRole('button', { name: 'Try again' }).click()
@@ -343,8 +344,9 @@ for (const [cause, day, answer, message] of [
   })
 }
 
-const showsTheDayOfTheDoubt = async (page: Page, date: string, message: string) => {
-  await expect(page.getByRole('alert')).toContainText(message)
+const showsTheDayOfTheDoubt = async (page: Page, date: string) => {
+  await expect(page.getByRole('alert')).toContainText('Your visit may already be booked.')
+  await expect(page.getByRole('alert')).not.toContainText('The clinic')
   await expect(page.getByRole('alert')).toContainText('Not confirmed')
   await expect(page.locator(`w-date-picker [data-date="${date}"]`)).toHaveAttribute('aria-selected', 'true')
   await nothingPastTheEdge(page)
@@ -360,8 +362,10 @@ test('remembers an unanswered booking after a reload, and shows its day', async 
   await page.getByRole('button', { name: 'Book visit' }).click()
   await offersToTryAgain(page, UNREACHABLE_MAY_BE_BOOKED)
   await page.unroute('**/visits')
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).toContain(date)
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('Sam')
   await page.reload()
-  await showsTheDayOfTheDoubt(page, date, UNREACHABLE_MAY_BE_BOOKED)
+  await showsTheDayOfTheDoubt(page, date)
   await expect(page.getByRole('table', { name: 'Visits of the day' })).toContainText('Standard visit')
   await expect(page.getByRole('button', { name: '10:00', exact: true })).toHaveCount(0)
   await page.screenshot({ path: 'dist/screenshots/reloaded-mobile.png', fullPage: true, animations: 'disabled' })
@@ -380,7 +384,7 @@ test('remembers a booking when the page is reloaded before the clinic answers', 
   await sent
   await page.unroute('**/visits', silent)
   await page.reload()
-  await showsTheDayOfTheDoubt(page, date, MAY_BE_BOOKED)
+  await showsTheDayOfTheDoubt(page, date)
 })
 
 test('keeps no warning after a reload when the clinic answered the booking', async ({ page }) => {

@@ -5,6 +5,7 @@ import type { FieldEvent } from '/models/FieldEvent.ts'
 import type { FreeTimes } from '/models/FreeTimes.ts'
 import type { Problem } from '/models/Problem.ts'
 import type { Today } from '/models/Today.ts'
+import type { UnansweredBooking } from '/models/UnansweredBooking.ts'
 import type { Visit } from '/models/Visit.ts'
 import type { VisitTime } from '/models/VisitTime.ts'
 
@@ -27,8 +28,11 @@ export default class BookingService {
   private static readonly NO_ANSWER = 'NoAnswer'
   private static readonly UNCONFIRMED = 'Unconfirmed'
   private static readonly NOT_CONFIRMED = 'Not confirmed'
-  private static readonly MAY_BE_BOOKED = 'The clinic did not answer in time. Your visit may already be booked.'
-  private static readonly TAKEN_STATUS = 409
+  private static readonly NOT_IN_TIME = 'The clinic did not answer in time.'
+  private static readonly MAY_BE_BOOKED = 'Your visit may already be booked.'
+  private static readonly STATUS_CLASS = 100
+  private static readonly REFUSAL_CLASS = 4
+  private static readonly NO_DOUBT: UnansweredBooking = { type: '', date: '', start: '', warning: '' }
 
   @Needs
   readonly visitClient!: VisitClient
@@ -51,12 +55,15 @@ export default class BookingService {
   lostDay = ''
   unanswered = false
   private sending?: Promise<void>
-  private doubtedVisit = ''
+  @SessionState
+  private doubted: UnansweredBooking = BookingService.NO_DOUBT
 
   @OnStart
   async loadFirstDay(): Promise<void> {
+    const end = this.deadline()
     this.clear()
-    await this.report(BookingService.NOT_LOADED, async () => this.showFirstDay())
+    await this.report(BookingService.NOT_LOADED, async () => this.showFirstDay(end))
+    await this.recallDoubt(end)
   }
 
   async chooseType(event: FieldEvent): Promise<void> {
@@ -67,7 +74,7 @@ export default class BookingService {
   }
 
   async chooseDay(event: DayEvent): Promise<void> {
-    await this.report(BookingService.NOT_LOADED, async () => this.showDay(this.dayOf(event)))
+    await this.report(BookingService.NOT_LOADED, async () => this.showDay(this.dayOf(event), this.deadline()))
   }
 
   chooseTime(event: FieldEvent): void {
@@ -84,7 +91,7 @@ export default class BookingService {
   }
 
   async loadLostDay(): Promise<void> {
-    await this.report(BookingService.NOT_LOADED, async () => this.showDay(this.lostDay))
+    await this.report(BookingService.NOT_LOADED, async () => this.showDay(this.lostDay, this.deadline()))
   }
 
   private oneBooking(): Promise<void> {
@@ -102,25 +109,44 @@ export default class BookingService {
     return { value: '', ...event.detail }.value
   }
 
-  private async showDay(day: string): Promise<void> {
+  private async showDay(day: string, end: number): Promise<void> {
     if (!day) {
       return
     }
     this.clear()
     this.date = day
     this.forgetDay()
-    await this.loadDay(this.deadline())
+    await this.loadDay(end)
   }
 
-  private async showFirstDay(): Promise<void> {
+  private async showFirstDay(end: number): Promise<void> {
     this.firstDayFailed = false
     try {
-      const today = await this.inTime(this.visitClient.today(), this.deadline()) as Today
+      const today = await this.inTime(this.visitClient.today(), end) as Today
       this.firstDay = today.date
     } catch (error) {
       this.firstDayFailed = true
       throw error
     }
+  }
+
+  private async recallDoubt(end: number): Promise<void> {
+    if (this.isDoubtOpen()) {
+      await this.showDoubt(end)
+    }
+  }
+
+  private isDoubtOpen(): boolean {
+    return [this.firstDay !== '', this.doubted.date >= this.firstDay].every(Boolean)
+  }
+
+  private async showDoubt(end: number): Promise<void> {
+    const { type, date, start } = this.doubted
+    this.doubted = { type, date, start, warning: BookingService.MAY_BE_BOOKED }
+    this.type = type
+    await this.report(BookingService.NOT_LOADED, async () => this.showDay(date, end))
+    this.problemTitle = BookingService.NOT_CONFIRMED
+    this.problem = BookingService.MAY_BE_BOOKED
   }
 
   private deadline(): number {
@@ -222,40 +248,66 @@ export default class BookingService {
 
   private async requested(end: number): Promise<Visit> {
     const request = { type: this.type, date: this.date, start: this.start, patient: this.patient }
+    const earlier = this.doubted
+    this.doubted = this.doubtOf(request, `${BookingService.NOT_IN_TIME} ${BookingService.MAY_BE_BOOKED}`)
     try {
-      return await this.inTime(this.visitClient.book(request), end) as Visit
+      const visit = await this.inTime(this.visitClient.book(request), end) as Visit
+      this.doubted = BookingService.NO_DOUBT
+      return visit
     } catch (error) {
-      await this.settleRefusal(request, end, error as BehaviorError)
+      await this.settleFailure(request, earlier, end, error as BehaviorError)
       throw error
     }
   }
 
-  private async settleRefusal(request: BookingRequest, end: number, refusal: BehaviorError): Promise<void> {
+  private async settleFailure(request: BookingRequest, earlier: UnansweredBooking, end: number, failure: BehaviorError): Promise<void> {
     const settlements: Record<string, () => Promise<void>> = {
-      [refusal.name]: async () => this.reloadRefused(request, end, refusal), [BookingService.NO_ANSWER]: async () => this.offerBooking(request),
+      true: async () => this.reloadRefused(request, earlier, end, failure), false: async () => this.offerBooking(request, end, failure),
     }
-    await settlements[refusal.name]()
+    await settlements[String(this.isRefusal(failure))]()
   }
 
-  private offerBooking(request: BookingRequest): never {
+  private isRefusal({ status }: BehaviorError): boolean {
+    return Math.floor(Number(status) / BookingService.STATUS_CLASS) === BookingService.REFUSAL_CLASS
+  }
+
+  private async offerBooking(request: BookingRequest, end: number, failure: BehaviorError): Promise<never> {
+    const warning = `${this.causeOf(failure)} ${BookingService.MAY_BE_BOOKED}`
+    this.doubted = this.doubtOf(request, warning)
+    await this.refreshVisits(end)
     this.unanswered = this.isStillChosen(request)
-    this.doubtedVisit = this.takenVisit(request, BookingService.TAKEN_STATUS)
-    throw this.unconfirmed(BookingService.MAY_BE_BOOKED)
+    throw this.unconfirmed(warning)
   }
 
-  private async reloadRefused(request: BookingRequest, end: number, refusal: BehaviorError): Promise<void> {
+  private async refreshVisits(end: number): Promise<void> {
+    this.visits = []
+    this.visitsNote = BookingService.VISITS_NOT_LOADED
+    await this.report(BookingService.NOT_LOADED, async () => this.loadVisits(end))
+  }
+
+  private causeOf(failure: BehaviorError): string {
+    const causes: Record<string, string> = { [failure.name]: this.textOf(failure), [BookingService.NO_ANSWER]: BookingService.NOT_IN_TIME }
+    return causes[failure.name]
+  }
+
+  private doubtOf({ type, date, start }: BookingRequest, warning: string): UnansweredBooking {
+    return { type, date, start, warning }
+  }
+
+  private async reloadRefused(request: BookingRequest, earlier: UnansweredBooking, end: number, refusal: BehaviorError): Promise<void> {
+    this.doubted = earlier
     await this.reload(end)
-    this.explainTaken(request, refusal)
+    this.explainDoubted(request, refusal)
   }
 
-  private explainTaken(request: BookingRequest, refusal: BehaviorError): void {
-    if (this.takenVisit(request, Number(refusal.status)) === this.doubtedVisit) {
-      throw this.unconfirmed(`${this.textOf(refusal)} ${BookingService.MAY_BE_BOOKED}`)
+  private explainDoubted(request: BookingRequest, refusal: BehaviorError): void {
+    if (this.slotOf(request) === this.slotOf(this.doubted)) {
+      throw this.unconfirmed(`${this.textOf(refusal)} ${this.doubted.warning}`)
     }
   }
 
-  private takenVisit({ date, start }: BookingRequest, status: number): string {
-    return [date, start, status].join()
+  private slotOf({ date, start }: Pick<BookingRequest, 'date' | 'start'>): string {
+    return [date, start].join()
   }
 
   private unconfirmed(message: string): Error {

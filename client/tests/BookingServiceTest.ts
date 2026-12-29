@@ -220,15 +220,40 @@ export default class BookingServiceTest {
     )
   }
 
+  async testShowsTheSavedVisitAfterAnUnknownAnswer(): Promise<void> {
+    const booking = await this.filledBooking()
+    this.visitClient.visits = async (date: string) => ({ date, timezone: 'America/Toronto', visits: [{ type: 'standard', start: '14:00', end: '15:00' }] })
+    this.failNextBooking({ name: 'BehaviorError', code: 'HTTP_STATUS', status: 500 })
+    await booking.book()
+    Assert.equals([['14:00'], 'Not confirmed', true], [booking.visits.map((visit) => visit.start), booking.problemTitle, booking.unanswered])
+  }
+
+  async testShowsNoOldVisitListWhenItCannotBeReadAfterAnUnknownAnswer(): Promise<void> {
+    const booking = await this.filledBooking()
+    this.visitClient.visits = async () => {
+      throw new Error('Failed to fetch')
+    }
+    this.failNextBooking({ name: 'BehaviorError', code: 'HTTP_NETWORK' })
+    await booking.book()
+    Assert.equals(
+      [[], 'Choose a day to see its visits.', 'Not confirmed', '10:00', true],
+      [booking.visits, booking.visitsNote, booking.problemTitle, booking.start, booking.unanswered],
+    )
+  }
+
   async testRemembersAnUnansweredBookingWhenThePageStartsAgain(): Promise<void> {
     const booking = await this.filledBooking()
     this.failNextBooking({ name: 'BehaviorError', code: 'HTTP_NETWORK' })
     await booking.book()
     await booking.chooseDay({ detail: { value: '2030-01-03' } })
     await booking.loadFirstDay()
+    const restored = [booking.date, booking.problemTitle, booking.problem]
+    booking.chooseTime({ target: { value: '10:00' } })
+    this.failNextBooking({ status: 409 })
+    await booking.book()
     Assert.equals(
-      ['2030-01-02', 'Not confirmed', 'The clinic could not be reached. Check your connection and try again. Your visit may already be booked.'],
-      [booking.date, booking.problemTitle, booking.problem],
+      [['2030-01-02', 'Not confirmed', 'Your visit may already be booked.'], 'Behavior adapter operation failed. Your visit may already be booked.'],
+      [restored, booking.problem],
     )
   }
 
