@@ -39,6 +39,7 @@ for (const [name, width, height, days] of [['desktop', 1280, 900, 2], ['mobile',
     await expect(page.getByRole('heading', { name: 'Book a visit' })).toBeVisible()
     await nothingPastTheEdge(page)
     const date = daysAfter(today, days)
+    await page.getByRole('button', { name: 'Next month', exact: true }).click()
     await page.locator(`w-date-picker [data-date="${date}"]`).click()
     await page.getByRole('button', { name: '10:00', exact: true }).click()
     await expect(page.getByRole('button', { name: '10:00', exact: true })).toHaveAttribute('aria-pressed', 'true')
