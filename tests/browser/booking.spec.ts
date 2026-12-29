@@ -307,3 +307,98 @@ test('says that the taken time may be their own, when the clinic saved a booking
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.screenshot({ path: 'dist/screenshots/own-time-taken-desktop.png', fullPage: true, animations: 'disabled' })
 })
+
+const UNREACHABLE_MAY_BE_BOOKED = 'The clinic could not be reached. Check your connection and try again. Your visit may already be booked.'
+const FAULT_MAY_BE_BOOKED = 'The clinic had a problem. Try again in a few minutes. Your visit may already be booked.'
+
+const savedThenLost = async (route: Route) => {
+  await route.fetch()
+  await route.abort()
+}
+
+const savedThenFault = async (route: Route) => {
+  await route.fetch()
+  await route.fulfill({ status: 500, body: '' })
+}
+
+for (const [cause, day, answer, message] of [
+  ['the connection is lost', 25, savedThenLost, UNREACHABLE_MAY_BE_BOOKED],
+  ['the server fails', 26, savedThenFault, FAULT_MAY_BE_BOOKED],
+] as const) {
+  test(`does not say Not booked when ${cause} after the clinic saved the visit`, async ({ page }) => {
+    test.setTimeout(ROOM_FOR_A_LOADED_MACHINE)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/')
+    await fillTheForm(page, dayOfNextMonth(day))
+    await page.route('**/visits', answer)
+    await page.getByRole('button', { name: 'Book visit' }).click()
+    await offersToTryAgain(page, message)
+    await expect(page.getByRole('alert')).toContainText('Not confirmed')
+    await expect(page.getByRole('alert')).not.toContainText('Not booked')
+    await page.screenshot({ path: `dist/screenshots/unconfirmed-${day}-mobile.png`, fullPage: true, animations: 'disabled' })
+    await page.unroute('**/visits')
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(page.getByRole('alert')).toContainText(`This time is already taken. ${message}`)
+    await expect(page.getByRole('alert')).toContainText('Not confirmed')
+  })
+}
+
+const showsTheDayOfTheDoubt = async (page: Page, date: string, message: string) => {
+  await expect(page.getByRole('alert')).toContainText(message)
+  await expect(page.getByRole('alert')).toContainText('Not confirmed')
+  await expect(page.locator(`w-date-picker [data-date="${date}"]`)).toHaveAttribute('aria-selected', 'true')
+  await nothingPastTheEdge(page)
+}
+
+test('remembers an unanswered booking after a reload, and shows its day', async ({ page }) => {
+  test.setTimeout(ROOM_FOR_A_LOADED_MACHINE)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const date = dayOfNextMonth(27)
+  await fillTheForm(page, date)
+  await page.route('**/visits', savedThenLost)
+  await page.getByRole('button', { name: 'Book visit' }).click()
+  await offersToTryAgain(page, UNREACHABLE_MAY_BE_BOOKED)
+  await page.unroute('**/visits')
+  await page.reload()
+  await showsTheDayOfTheDoubt(page, date, UNREACHABLE_MAY_BE_BOOKED)
+  await expect(page.getByRole('table', { name: 'Visits of the day' })).toContainText('Standard visit')
+  await expect(page.getByRole('button', { name: '10:00', exact: true })).toHaveCount(0)
+  await page.screenshot({ path: 'dist/screenshots/reloaded-mobile.png', fullPage: true, animations: 'disabled' })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.screenshot({ path: 'dist/screenshots/reloaded-desktop.png', fullPage: true, animations: 'disabled' })
+})
+
+test('remembers a booking when the page is reloaded before the clinic answers', async ({ page }) => {
+  test.setTimeout(ROOM_FOR_A_LOADED_MACHINE)
+  await page.goto('/')
+  const date = dayOfNextMonth(28)
+  await fillTheForm(page, date)
+  await page.route('**/visits', silent)
+  const sent = page.waitForRequest((request) => request.method() === 'POST')
+  await page.getByRole('button', { name: 'Book visit' }).click()
+  await sent
+  await page.unroute('**/visits', silent)
+  await page.reload()
+  await showsTheDayOfTheDoubt(page, date, MAY_BE_BOOKED)
+})
+
+test('keeps no warning after a reload when the clinic answered the booking', async ({ page }) => {
+  test.setTimeout(ROOM_FOR_A_LOADED_MACHINE)
+  await page.goto('/')
+  const date = dayOfNextMonth(29)
+  await fillTheForm(page, date)
+  await page.request.post('/visits', { data: { type: 'standard', date, start: '10:00', patient: 'Kim' } })
+  await page.getByRole('button', { name: 'Book visit' }).click()
+  await expect(page.getByRole('alert')).toContainText('Not booked')
+  await page.reload()
+  await expect(page.locator('w-date-picker')).toHaveAttribute('min', CLINIC_DAY)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await fillTheForm(page, dayOfNextMonth(30))
+  await page.getByRole('button', { name: 'Book visit' }).click()
+  await expect(page.getByRole('alert')).toContainText('Booked')
+  await page.reload()
+  await expect(page.locator('w-date-picker')).toHaveAttribute('min', CLINIC_DAY)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+

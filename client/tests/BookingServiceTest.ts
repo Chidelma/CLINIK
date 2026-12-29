@@ -200,6 +200,52 @@ export default class BookingServiceTest {
     Assert.equals(['', [], [], '2030-01-02 from 10:00 to 11:00, for Alex.'], [booking.date, booking.times, booking.visits, booking.confirmation])
   }
 
+  async testSaysTheVisitMayBeBookedWhenTheConnectionIsLost(): Promise<void> {
+    const booking = await this.filledBooking()
+    this.failNextBooking({ name: 'BehaviorError', code: 'HTTP_NETWORK' })
+    await booking.book()
+    Assert.equals(
+      ['Not confirmed', 'The clinic could not be reached. Check your connection and try again. Your visit may already be booked.', true],
+      [booking.problemTitle, booking.problem, booking.unanswered],
+    )
+  }
+
+  async testSaysTheVisitMayBeBookedWhenTheClinicHasAFault(): Promise<void> {
+    const booking = await this.filledBooking()
+    this.failNextBooking({ name: 'BehaviorError', code: 'HTTP_STATUS', status: 500 })
+    await booking.book()
+    Assert.equals(
+      ['Not confirmed', 'The clinic had a problem. Try again in a few minutes. Your visit may already be booked.', true],
+      [booking.problemTitle, booking.problem, booking.unanswered],
+    )
+  }
+
+  async testRemembersAnUnansweredBookingWhenThePageStartsAgain(): Promise<void> {
+    const booking = await this.filledBooking()
+    this.failNextBooking({ name: 'BehaviorError', code: 'HTTP_NETWORK' })
+    await booking.book()
+    await booking.chooseDay({ detail: { value: '2030-01-03' } })
+    await booking.loadFirstDay()
+    Assert.equals(
+      ['2030-01-02', 'Not confirmed', 'The clinic could not be reached. Check your connection and try again. Your visit may already be booked.'],
+      [booking.date, booking.problemTitle, booking.problem],
+    )
+  }
+
+  private async filledBooking(): Promise<BookingService> {
+    const booking = this.booking()
+    await booking.chooseDay({ detail: { value: '2030-01-02' } })
+    booking.chooseTime({ target: { value: '10:00' } })
+    booking.enterName({ target: { value: 'Alex' } })
+    return booking
+  }
+
+  private failNextBooking(failure: Record<string, unknown>): void {
+    this.visitClient.book = async () => {
+      throw Object.assign(new Error('Behavior adapter operation failed.'), failure)
+    }
+  }
+
   private failToday(): void {
     this.visitClient.today = async () => {
       throw new Error('Failed to fetch')
@@ -209,7 +255,7 @@ export default class BookingServiceTest {
   private refuseNextBooking(): void {
     this.visitClient.freeTimes = async (type: string, date: string) => ({ type, date, minutes: 60, times: ['11:00'], timezone: 'America/Toronto' })
     this.visitClient.book = async () => {
-      throw new Error('This time is already taken.')
+      throw Object.assign(new Error('This time is already taken.'), { status: 409 })
     }
   }
 
