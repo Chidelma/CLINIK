@@ -22,6 +22,7 @@ export default class BookingService {
 
   private static readonly SERVER_FAULT = 'The clinic had a problem. Try again in a few minutes.'
   private static readonly FIRST_SERVER_STATUS = 500
+  private static readonly TODAY_LIMIT_MILLISECONDS = 10000
 
   @Needs
   readonly visitClient!: VisitClient
@@ -101,12 +102,18 @@ export default class BookingService {
   private async showFirstDay(): Promise<void> {
     this.firstDayFailed = false
     try {
-      const today = await this.visitClient.today() as Today
+      const today = await this.inTime(this.visitClient.today()) as Today
       this.firstDay = today.date
     } catch (error) {
       this.firstDayFailed = true
       throw error
     }
+  }
+
+  private inTime<Answer>(answer: Promise<Answer>): Promise<Answer> {
+    const limit = Promise.withResolvers<never>()
+    const timer = setTimeout(() => limit.reject(new Error(BookingService.UNREACHABLE)), BookingService.TODAY_LIMIT_MILLISECONDS)
+    return Promise.race([answer, limit.promise]).finally(() => clearTimeout(timer))
   }
 
   private clear(): void {
