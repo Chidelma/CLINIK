@@ -99,10 +99,10 @@ export default class BookingService {
   }
 
   private async showFirstDay(): Promise<void> {
+    this.firstDayFailed = false
     try {
       const today = await this.visitClient.today() as Today
       this.firstDay = today.date
-      this.firstDayFailed = false
     } catch (error) {
       this.firstDayFailed = true
       throw error
