@@ -207,9 +207,11 @@ const fillTheForm = async (page: Page, date: string) => {
   await page.getByRole('textbox', { name: 'Your name' }).pressSequentially('Sam')
 }
 
-const offersToTryAgain = async (page: Page) => {
+const MAY_BE_BOOKED = 'The clinic did not answer in time. Your visit may already be booked.'
+
+const offersToTryAgain = async (page: Page, message = 'could not be reached') => {
   await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible({ timeout: 10_000 })
-  await expect(page.getByRole('alert').filter({ hasText: 'could not be reached' })).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: message })).toBeVisible()
   await nothingPastTheEdge(page)
 }
 
@@ -260,8 +262,8 @@ test('stops waiting when a booking does not answer, and sends it again on Try ag
   await fillTheForm(page, dayOfNextMonth(22))
   await page.route('**/visits', silent)
   await page.getByRole('button', { name: 'Book visit' }).click()
-  await offersToTryAgain(page)
-  await expect(page.getByRole('alert')).toContainText('Not loaded')
+  await offersToTryAgain(page, MAY_BE_BOOKED)
+  await expect(page.getByRole('alert')).toContainText('Not confirmed')
   await page.screenshot({ path: 'dist/screenshots/booking-too-slow-mobile.png', fullPage: true, animations: 'disabled' })
   await page.setViewportSize({ width: 1280, height: 900 })
   await page.screenshot({ path: 'dist/screenshots/booking-too-slow-desktop.png', fullPage: true, animations: 'disabled' })
@@ -282,4 +284,26 @@ test('says booked, and offers to load the day again, when the day does not load 
   await page.unroute('**/free-times**')
   await page.getByRole('button', { name: 'Try again' }).click()
   await expect(freeTimeCount(page)).toHaveText('12 free times.')
+})
+
+test('says that the taken time may be their own, when the clinic saved a booking it did not answer', async ({ page }) => {
+  test.setTimeout(ROOM_FOR_A_LOADED_MACHINE)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await fillTheForm(page, dayOfNextMonth(24))
+  await page.route('**/visits', async (route) => {
+    await route.fetch()
+  })
+  await page.getByRole('button', { name: 'Book visit' }).click()
+  await offersToTryAgain(page, MAY_BE_BOOKED)
+  await page.unroute('**/visits')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('alert')).toContainText('Not confirmed')
+  await expect(page.getByRole('alert')).toContainText(`This time is already taken. ${MAY_BE_BOOKED}`)
+  await expect(page.getByRole('button', { name: '10:00', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0)
+  await nothingPastTheEdge(page)
+  await page.screenshot({ path: 'dist/screenshots/own-time-taken-mobile.png', fullPage: true, animations: 'disabled' })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.screenshot({ path: 'dist/screenshots/own-time-taken-desktop.png', fullPage: true, animations: 'disabled' })
 })
