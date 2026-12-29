@@ -1,5 +1,4 @@
 import { expect, type Page, test } from '@playwright/test'
-import ClinicDay from '../support/ClinicDay'
 
 const inNextMonth = (number: number) => {
   const day = new Date()
@@ -9,6 +8,15 @@ const inNextMonth = (number: number) => {
 }
 
 const clinicToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto' }).format(new Date())
+
+const monthThatEndsOnSaturday = () => {
+  const day = new Date()
+  day.setUTCMonth(day.getUTCMonth() + 1, 0)
+  while (day.getUTCDay() !== 6) day.setUTCMonth(day.getUTCMonth() + 2, 0)
+  return day.toISOString().slice(0, 10)
+}
+
+const daysAfter = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
 
 const nothingPastTheEdge = async (page: Page) =>
   expect(await page.evaluate(() => {
@@ -23,11 +31,14 @@ for (const [name, width, height, days] of [['desktop', 1280, 900, 2], ['mobile',
   test(`books a visit at ${name} size`, async ({ page }) => {
     const problems: string[] = []
     page.on('pageerror', (error) => problems.push(error.message))
+    const today = monthThatEndsOnSaturday()
+    await page.clock.setFixedTime(`${today}T16:00:00Z`)
+    await page.route('**/today', (route) => route.fulfill({ json: { date: today } }))
     await page.setViewportSize({ width, height })
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Book a visit' })).toBeVisible()
     await nothingPastTheEdge(page)
-    const date = ClinicDay.ahead(days)
+    const date = daysAfter(today, days)
     await page.locator(`w-date-picker [data-date="${date}"]`).click()
     await page.getByRole('button', { name: '10:00', exact: true }).click()
     await expect(page.getByRole('button', { name: '10:00', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -161,4 +172,26 @@ test('leaves a day unmarked when its times cannot be loaded, and loads it on the
   await day.click()
   await expect(day).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('status').filter({ hasText: 'free time' })).toHaveText('15 free times.')
+})
+
+test('stops waiting when the clinic does not answer, and offers to try again', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.clock.install()
+  await page.route('**/today', () => new Promise<void>(() => {}))
+  await page.goto('/')
+  const waiting = page.getByRole('status').filter({ hasText: 'Loading the calendar' })
+  const again = page.getByRole('button', { name: 'Try again' })
+  await expect(waiting).toBeVisible()
+  await page.clock.fastForward(10_000)
+  await expect(again).toBeVisible()
+  await expect(waiting).toHaveCount(0)
+  await expect(page.getByRole('alert')).toContainText('The clinic could not be reached. Check your connection and try again.')
+  await nothingPastTheEdge(page)
+  await page.screenshot({ path: 'dist/screenshots/too-slow-mobile.png', fullPage: true, animations: 'disabled' })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.screenshot({ path: 'dist/screenshots/too-slow-desktop.png', fullPage: true, animations: 'disabled' })
+  await page.unroute('**/today')
+  await again.click()
+  await expect(page.locator('w-date-picker')).toHaveAttribute('min', clinicToday())
+  await expect(page.getByRole('alert')).toHaveCount(0)
 })

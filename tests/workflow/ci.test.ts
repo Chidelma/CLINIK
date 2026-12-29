@@ -13,6 +13,13 @@ describe('the GitHub workflow', () => {
     expect(commands(await read())).toContain('bun run test')
   })
 
+  test('runs the browser test after it installs the browser', async () => {
+    const run = commands(await read())
+    expect(run).toContain('bun run test:browser')
+    expect(run.indexOf('bunx playwright install --with-deps chromium')).toBeGreaterThan(-1)
+    expect(run.indexOf('bunx playwright install --with-deps chromium')).toBeLessThan(run.indexOf('bun run test:browser'))
+  })
+
   test('starts only for pull requests into main and by hand', async () => {
     expect((await read()).on).toEqual({ pull_request: { branches: ['main'] }, workflow_dispatch: null })
   })
