@@ -17,6 +17,7 @@ export default class BookingService {
 
   private static readonly TIMES_NOT_LOADED = 'Choose a day to see the free times.'
   private static readonly VISITS_NOT_LOADED = 'Choose a day to see its visits.'
+  private static readonly VISITS_LOADING = ''
   private static readonly FREE_TIMES: Record<string, string> = { one: 'free time', other: 'free times' }
   private static readonly NOT_BOOKED = 'Not booked'
   private static readonly NOT_LOADED = 'Not loaded'
@@ -25,6 +26,7 @@ export default class BookingService {
   private static readonly SERVER_FAULT = 'The clinic had a problem. Try again in a few minutes.'
   private static readonly FIRST_SERVER_STATUS = 500
   private static readonly ACTION_LIMIT_MILLISECONDS = 8000
+  private static readonly DOUBTED_VISITS_LIMIT_MILLISECONDS = 3000
   private static readonly NO_ANSWER = 'NoAnswer'
   private static readonly UNCONFIRMED = 'Unconfirmed'
   private static readonly NOT_CONFIRMED = 'Not confirmed'
@@ -149,8 +151,8 @@ export default class BookingService {
     this.problem = BookingService.MAY_BE_BOOKED
   }
 
-  private deadline(): number {
-    return performance.now() + BookingService.ACTION_LIMIT_MILLISECONDS
+  private deadline(limit: number = BookingService.ACTION_LIMIT_MILLISECONDS): number {
+    return performance.now() + limit
   }
 
   private inTime<Answer>(answer: Promise<Answer>, end: number): Promise<Answer> {
@@ -175,6 +177,7 @@ export default class BookingService {
 
   private async loadDay(end: number): Promise<void> {
     this.start = ''
+    this.visitsNote = BookingService.VISITS_LOADING
     await this.loadTimes(end)
     await this.loadVisits(end)
   }
@@ -222,6 +225,7 @@ export default class BookingService {
 
   private offerDayAgain(date: string, type: string, error: unknown): never {
     if (this.isChosen(date, type)) {
+      this.visitsNote = BookingService.NOT_LOADED
       this.lostDay = date
     }
     throw error
@@ -262,7 +266,7 @@ export default class BookingService {
 
   private async settleFailure(request: BookingRequest, earlier: UnansweredBooking, end: number, failure: BehaviorError): Promise<void> {
     const settlements: Record<string, () => Promise<void>> = {
-      true: async () => this.reloadRefused(request, earlier, end, failure), false: async () => this.offerBooking(request, end, failure),
+      true: async () => this.reloadRefused(request, earlier, end, failure), false: async () => this.offerBooking(request, failure),
     }
     await settlements[String(this.isRefusal(failure))]()
   }
@@ -271,18 +275,21 @@ export default class BookingService {
     return Math.floor(Number(status) / BookingService.STATUS_CLASS) === BookingService.REFUSAL_CLASS
   }
 
-  private async offerBooking(request: BookingRequest, end: number, failure: BehaviorError): Promise<never> {
+  private async offerBooking(request: BookingRequest, failure: BehaviorError): Promise<never> {
     const warning = `${this.causeOf(failure)} ${BookingService.MAY_BE_BOOKED}`
     this.doubted = this.doubtOf(request, warning)
-    await this.refreshVisits(end)
+    await this.refreshVisits()
     this.unanswered = this.isStillChosen(request)
     throw this.unconfirmed(warning)
   }
 
-  private async refreshVisits(end: number): Promise<void> {
+  private async refreshVisits(): Promise<void> {
+    if (!this.date) {
+      return
+    }
     this.visits = []
-    this.visitsNote = BookingService.VISITS_NOT_LOADED
-    await this.report(BookingService.NOT_LOADED, async () => this.loadVisits(end))
+    this.visitsNote = BookingService.VISITS_LOADING
+    await this.loadVisits(this.deadline(BookingService.DOUBTED_VISITS_LIMIT_MILLISECONDS)).catch(() => undefined)
   }
 
   private causeOf(failure: BehaviorError): string {

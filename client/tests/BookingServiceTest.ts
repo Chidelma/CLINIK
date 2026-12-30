@@ -286,6 +286,15 @@ export default class BookingServiceTest {
     Assert.equals([[], 'Not loaded'], [booking.visits, booking.visitsNote])
   }
 
+  async testStopsWaitingForTheVisitsSoonAfterABookingThatGotNoAnswer(): Promise<void> {
+    const booking = await this.filledBooking()
+    this.visitClient.visits = () => Promise.withResolvers<never>().promise
+    this.failNextBooking({ name: 'BehaviorError', code: 'HTTP_NETWORK' })
+    const started = performance.now()
+    await booking.book()
+    Assert.equals(['Not loaded', 'Not confirmed', true], [booking.visitsNote, booking.problemTitle, performance.now() - started < 6000])
+  }
+
   private failVisits(): void {
     this.visitClient.visits = async () => {
       throw new Error('Failed to fetch')
