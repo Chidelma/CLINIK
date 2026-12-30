@@ -4,6 +4,7 @@ import type { DayVisits } from '/models/DayVisits.ts'
 import type { FieldEvent } from '/models/FieldEvent.ts'
 import type { FreeTimes } from '/models/FreeTimes.ts'
 import type { Problem } from '/models/Problem.ts'
+import type { TaskScheduler } from '/models/TaskScheduler.ts'
 import type { Today } from '/models/Today.ts'
 import type { UnansweredBooking } from '/models/UnansweredBooking.ts'
 import type { Visit } from '/models/Visit.ts'
@@ -17,7 +18,7 @@ export default class BookingService {
 
   private static readonly TIMES_NOT_LOADED = 'Choose a day to see the free times.'
   private static readonly VISITS_NOT_LOADED = 'Choose a day to see its visits.'
-  private static readonly VISITS_LOADING = ''
+  private static readonly LOADING_NOTE = ''
   private static readonly FREE_TIMES: Record<string, string> = { one: 'free time', other: 'free times' }
   private static readonly NOT_BOOKED = 'Not booked'
   private static readonly NOT_LOADED = 'Not loaded'
@@ -38,6 +39,9 @@ export default class BookingService {
 
   @Needs
   readonly visitClient!: VisitClient
+
+  @Needs
+  readonly taskScheduler!: TaskScheduler
 
   type = 'standard'
   date = ''
@@ -177,14 +181,16 @@ export default class BookingService {
 
   private async loadDay(end: number): Promise<void> {
     this.start = ''
+    this.timesNote = BookingService.LOADING_NOTE
     this.emptyVisits()
+    void this.taskScheduler.render()
     await this.loadTimes(end)
     await this.loadVisits(end)
   }
 
   private emptyVisits(): void {
     this.visits = []
-    this.visitsNote = BookingService.VISITS_LOADING
+    this.visitsNote = BookingService.LOADING_NOTE
   }
 
   private forgetDay(): void {

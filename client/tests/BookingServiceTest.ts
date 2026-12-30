@@ -1,7 +1,12 @@
+import type { TaskScheduler } from '/models/TaskScheduler.ts'
+
 @Test(BookingTestSetup, {"partition":"tests"})
 export default class BookingServiceTest {
   @Fake
   visitClient!: VisitClient
+
+  @Fake
+  taskScheduler!: TaskScheduler
 
   async testBooksAFreeTime(): Promise<void> {
     const booking = this.booking()
@@ -400,6 +405,7 @@ export default class BookingServiceTest {
       visits: async (date: string) => ({ date, visits: [{ type: 'standard', start: '10:00', end: '11:00' }] }),
       book: async () => ({ date: '2030-01-02', start: '10:00', end: '11:00', patient: 'Alex' }),
     } as unknown as VisitClient
+    this.taskScheduler = { render: async () => undefined }
     return this.construct(BookingService)
   }
 }
