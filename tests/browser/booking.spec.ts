@@ -308,6 +308,39 @@ test('says that the taken time may be their own, when the clinic saved a booking
   await page.screenshot({ path: 'dist/screenshots/own-time-taken-desktop.png', fullPage: true, animations: 'disabled' })
 })
 
+const visitsList = (page: Page) => page.getByRole('region', { name: 'Visits of the day' })
+
+test('shows the visits of the chosen day after a booking that got no answer', async ({ page }) => {
+  test.setTimeout(ROOM_FOR_A_LOADED_MACHINE)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await fillTheForm(page, dayOfNextMonth(4))
+  await page.route('**/visits', async (route) => {
+    await route.fetch()
+  })
+  await page.getByRole('button', { name: 'Book visit' }).click()
+  await offersToTryAgain(page, MAY_BE_BOOKED)
+  await expect(visitsList(page)).not.toContainText('Choose a day')
+  await expect(page.getByRole('table', { name: 'Visits of the day' })).toContainText('Standard visit')
+  await page.screenshot({ path: 'dist/screenshots/no-answer-visits-mobile.png', fullPage: true, animations: 'disabled' })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.screenshot({ path: 'dist/screenshots/no-answer-visits-desktop.png', fullPage: true, animations: 'disabled' })
+})
+
+test('does not ask to choose a day when the visits of the chosen day cannot be loaded', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.route(VISITS_OF_A_DAY, (route) => route.abort())
+  await chooseInNextMonth(page, dayOfNextMonth(5))
+  await offersToTryAgain(page)
+  await expect(visitsList(page)).not.toContainText('Choose a day')
+  await expect(visitsList(page)).toContainText('Not loaded')
+  await page.screenshot({ path: 'dist/screenshots/visits-not-loaded-mobile.png', fullPage: true, animations: 'disabled' })
+  await page.unroute(VISITS_OF_A_DAY)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(visitsList(page)).toContainText('No visit is booked on this day.')
+})
+
 const UNREACHABLE_MAY_BE_BOOKED = 'The clinic could not be reached. Check your connection and try again. Your visit may already be booked.'
 const FAULT_MAY_BE_BOOKED = 'The clinic had a problem. Try again in a few minutes. Your visit may already be booked.'
 

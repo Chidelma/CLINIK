@@ -236,7 +236,7 @@ export default class BookingServiceTest {
     this.failNextBooking({ name: 'BehaviorError', code: 'HTTP_NETWORK' })
     await booking.book()
     Assert.equals(
-      [[], 'Choose a day to see its visits.', 'Not confirmed', '10:00', true],
+      [[], 'Not loaded', 'Not confirmed', '10:00', true],
       [booking.visits, booking.visitsNote, booking.problemTitle, booking.start, booking.unanswered],
     )
   }
@@ -255,6 +255,41 @@ export default class BookingServiceTest {
       [['2030-01-02', 'Not confirmed', 'Your visit may already be booked.'], 'Behavior adapter operation failed. Your visit may already be booked.'],
       [restored, booking.problem],
     )
+  }
+
+  async testAsksForNoDayWhileTheVisitsOfTheChosenDayLoad(): Promise<void> {
+    const booking = this.booking()
+    const answer = this.slowVisits('2030-01-02')
+    const choice = booking.chooseDay({ detail: { value: '2030-01-02' } })
+    await this.pendingCalls()
+    const whileLoading = booking.visitsNote
+    answer()
+    await choice
+    Assert.equals('', whileLoading)
+  }
+
+  async testSaysTheVisitsOfTheChosenDayAreNotLoaded(): Promise<void> {
+    const booking = this.booking()
+    this.failVisits()
+    await booking.chooseDay({ detail: { value: '2030-01-02' } })
+    Assert.equals(['2030-01-02', [], 'Not loaded'], [booking.date, booking.visits, booking.visitsNote])
+  }
+
+  async testDoesNotCallTheDayEmptyWhenItCannotBeReadAfterTheBooking(): Promise<void> {
+    const booking = this.booking()
+    this.visitClient.visits = async (date: string) => ({ date, timezone: 'America/Toronto', visits: [] })
+    await booking.chooseDay({ detail: { value: '2030-01-02' } })
+    booking.chooseTime({ target: { value: '10:00' } })
+    booking.enterName({ target: { value: 'Alex' } })
+    this.failVisits()
+    await booking.book()
+    Assert.equals([[], 'Not loaded'], [booking.visits, booking.visitsNote])
+  }
+
+  private failVisits(): void {
+    this.visitClient.visits = async () => {
+      throw new Error('Failed to fetch')
+    }
   }
 
   private async filledBooking(): Promise<BookingService> {
