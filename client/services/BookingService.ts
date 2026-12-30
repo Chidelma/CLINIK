@@ -177,9 +177,14 @@ export default class BookingService {
 
   private async loadDay(end: number): Promise<void> {
     this.start = ''
-    this.visitsNote = BookingService.VISITS_LOADING
+    this.emptyVisits()
     await this.loadTimes(end)
     await this.loadVisits(end)
+  }
+
+  private emptyVisits(): void {
+    this.visits = []
+    this.visitsNote = BookingService.VISITS_LOADING
   }
 
   private forgetDay(): void {
@@ -287,8 +292,7 @@ export default class BookingService {
     if (!this.date) {
       return
     }
-    this.visits = []
-    this.visitsNote = BookingService.VISITS_LOADING
+    this.emptyVisits()
     await this.loadVisits(this.deadline(BookingService.DOUBTED_VISITS_LIMIT_MILLISECONDS)).catch(() => undefined)
   }
 
