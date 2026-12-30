@@ -341,6 +341,43 @@ test('does not ask to choose a day when the visits of the chosen day cannot be l
   await expect(visitsList(page)).toContainText('No visit is booked on this day.')
 })
 
+test('does not ask to choose a day while the chosen day loads', async ({ page }) => {
+  test.setTimeout(ROOM_FOR_A_LOADED_MACHINE)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const clinic = Promise.withResolvers<void>()
+  await page.route('**/free-times**', async (route) => {
+    await clinic.promise
+    await route.continue()
+  })
+  await chooseInNextMonth(page, dayOfNextMonth(8))
+  await expect(page.getByRole('region', { name: 'Your visit' })).not.toContainText('Choose a day to')
+  await expect(visitsList(page)).not.toContainText('Choose a day')
+  clinic.resolve()
+  await expect(freeTimeCount(page)).toHaveText('15 free times.')
+})
+
+test('leaves no old visits list when the day cannot be read after a booking', async ({ page }) => {
+  test.setTimeout(ROOM_FOR_A_LOADED_MACHINE)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.request.post('/visits', { data: { type: 'standard', date: dayOfNextMonth(9), start: '14:00', patient: 'Kim' } })
+  await fillTheForm(page, dayOfNextMonth(9))
+  const table = page.getByRole('table', { name: 'Visits of the day' })
+  await expect(table).toContainText('14:00')
+  await page.route(VISITS_OF_A_DAY, (route) => route.abort())
+  await page.getByRole('button', { name: 'Book visit' }).click()
+  await offersToTryAgain(page)
+  await expect(page.getByRole('alert').filter({ hasText: 'Booked' })).toContainText('for Sam.')
+  await expect(table).toHaveCount(0)
+  await expect(visitsList(page)).toContainText('Not loaded')
+  await page.screenshot({ path: 'dist/screenshots/booked-list-not-loaded-mobile.png', fullPage: true, animations: 'disabled' })
+  await page.unroute(VISITS_OF_A_DAY)
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(table).toContainText('10:00')
+  await expect(table).toContainText('14:00')
+})
+
 const UNREACHABLE_MAY_BE_BOOKED = 'The clinic could not be reached. Check your connection and try again. Your visit may already be booked.'
 const FAULT_MAY_BE_BOOKED = 'The clinic had a problem. Try again in a few minutes. Your visit may already be booked.'
 

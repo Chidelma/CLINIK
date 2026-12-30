@@ -295,6 +295,23 @@ export default class BookingServiceTest {
     Assert.equals(['Not loaded', 'Not confirmed', true], [booking.visitsNote, booking.problemTitle, performance.now() - started < 6000])
   }
 
+  async testShowsNoOldVisitListWhenTheDayCannotBeReadAfterABooking(): Promise<void> {
+    const booking = await this.filledBooking()
+    this.failVisits()
+    await booking.book()
+    Assert.equals([[], 'Not loaded', 'Not loaded'], [booking.visits, booking.visitsNote, booking.problemTitle])
+  }
+
+  async testAsksForNoDayWhileTheFreeTimesOfTheChosenDayLoad(): Promise<void> {
+    const booking = this.booking()
+    const answer = this.slowFreeTimes('2030-01-02')
+    const choice = booking.chooseDay({ detail: { value: '2030-01-02' } })
+    const whileLoading = booking.timesNote
+    answer()
+    await choice
+    Assert.equals('', whileLoading)
+  }
+
   private failVisits(): void {
     this.visitClient.visits = async () => {
       throw new Error('Failed to fetch')
